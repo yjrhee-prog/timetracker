@@ -1,0 +1,3371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f4f5f3" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="time tracker" />
+  <title>time tracker</title>
+  <!-- Custom inline SVG favicon matching the main logo -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36' fill='none'%3E%3Crect width='36' height='36' rx='10' fill='%23242926'/%3E%3Ccircle cx='18' cy='18' r='10' stroke='%2345c4b0' stroke-width='2.6' stroke-dasharray='18 45' stroke-linecap='round' transform='rotate(-90 18 18)'/%3E%3Ccircle cx='18' cy='18' r='10' stroke='%23e38bc4' stroke-width='2.6' stroke-dasharray='14 49' stroke-dashoffset='-21' stroke-linecap='round' transform='rotate(-90 18 18)'/%3E%3Ccircle cx='18' cy='18' r='10' stroke='%23f2cb4b' stroke-width='2.6' stroke-dasharray='11 52' stroke-dashoffset='-38' stroke-linecap='round' transform='rotate(-90 18 18)'/%3E%3Cpath d='M18 12.5V18L21.5 20.5' stroke='%23f4f5f3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link id="inline-pwa-manifest" rel="manifest" href="data:application/json,%7B%22name%22%3A%22time%20tracker%22%2C%22short_name%22%3A%22time%20tracker%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f4f5f3%22%2C%22theme_color%22%3A%22%23242926%22%7D" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f4f5f3;
+      --bg-card: #ffffff;
+      --border-hairline: #d8dcd6;
+      --border-strong: #bcc2b8;
+      --text-primary: #242926;
+      --text-secondary: #68706a;
+      --text-muted: #939b95;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .clean-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 24px;
+      box-shadow: 0 2px 10px rgba(36, 41, 38, 0.025);
+    }
+
+    .clean-pill {
+      border: 1px solid var(--border-hairline);
+      border-radius: 9999px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+    }
+
+    .clean-pill:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background-color: #f8f9f7;
+    }
+
+    .clean-pill:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .clean-pill:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .grid-cell {
+      border-radius: 7px;
+      border: 1px solid rgba(36, 41, 38, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(36, 41, 38, 0.03);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .grid-cell:hover {
+      transform: translateY(-1px) scale(1.06);
+      z-index: 12;
+      border-color: rgba(36, 41, 38, 0.42);
+      box-shadow: 0 4px 10px rgba(36, 41, 38, 0.1);
+    }
+
+    .grid-cell.filled-cell {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 2px 4px rgba(36, 41, 38, 0.08);
+    }
+
+    /* 구글 캘린더 스타일 타임블록 그리드 */
+    .gcal-slot-btn {
+      border-bottom: 1px solid #ecefe9;
+      border-right: 1px solid #f1f3ef;
+      transition: background-color 0.12s ease;
+    }
+    .gcal-slot-btn:hover {
+      background-color: #f6f8f5;
+    }
+    .gcal-event-block {
+      border-radius: 8px;
+      border-left: 3px solid rgba(36, 41, 38, 0.45);
+      box-shadow: 0 1px 3px rgba(36, 41, 38, 0.08);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      overflow: hidden;
+    }
+    .gcal-event-block:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(36, 41, 38, 0.14);
+      z-index: 25;
+    }
+
+    @keyframes livePulse {
+      0%, 100% {
+        opacity: 0.95;
+      }
+      50% {
+        opacity: 0.58;
+      }
+    }
+
+    .live-filling-bar {
+      animation: livePulse 1.3s ease-in-out infinite;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #d3d7d1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen py-5 px-3 sm:py-8 sm:px-6">
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- 호버 툴팁 -->
+  <div id="hover-tooltip" class="hidden fixed z-50 pointer-events-none px-3 py-2 rounded-xl bg-[#242926] text-white text-xs leading-relaxed shadow-md"></div>
+
+  <!-- 위젯 모드 컴팩트 오버레이/카드 -->
+  <div id="widget-view-panel" class="hidden max-w-6xl mx-auto mb-5">
+    <div class="clean-card p-5 sm:p-6 bg-white border-[#bcc2b8] space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#eef0ec] pb-3">
+        <div class="flex items-center gap-2.5">
+          <!-- Widget Mode Logo Mark -->
+          <svg width="24" height="24" viewBox="0 0 36 36" fill="none" class="shrink-0 shadow-sm rounded-[7px]" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#242926" />
+            <circle cx="18" cy="18" r="10" stroke="#45c4b0" stroke-width="2.8" stroke-dasharray="18 45" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            <circle cx="18" cy="18" r="10" stroke="#e38bc4" stroke-width="2.8" stroke-dasharray="14 49" stroke-dashoffset="-21" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            <circle cx="18" cy="18" r="10" stroke="#f2cb4b" stroke-width="2.8" stroke-dasharray="11 52" stroke-dashoffset="-38" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            <path d="M18 12.5V18L21.5 20.5" stroke="#f4f5f3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="widget-cat-dot" class="w-3 h-3 rounded-full bg-[#c91884]"></span>
+          <span class="text-sm font-bold text-[#242926]">Time Tracker · 위젯 모드 (Widget View)</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] bg-[#f3f5f2] text-[#5e6660]">홈 화면 추가 지원</span>
+        </div>
+        <button id="exit-widget-mode-btn" type="button" class="clean-pill px-3 py-1 text-xs font-semibold bg-[#242926] text-white cursor-pointer self-start sm:self-auto">
+          전체 대시보드로 돌아가기
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <div class="md:col-span-5 space-y-1">
+          <div id="widget-cat-name" class="text-xs font-semibold text-[#68706a]">friends</div>
+          <div id="widget-clock" class="text-4xl font-bold text-[#242926] tabular-nums">00:00:00</div>
+          <div id="widget-status-sub" class="text-xs text-[#7c847e]">화면이 꺼져도 타임스탬프 기준으로 계속 기록됩니다.</div>
+        </div>
+
+        <div class="md:col-span-4 flex flex-wrap items-center gap-2">
+          <button id="widget-toggle-btn" type="button" class="clean-pill px-4 py-2 text-xs font-semibold bg-[#e8f5ec] text-[#1f5c34] cursor-pointer">
+            Clock In (시작)
+          </button>
+        </div>
+
+        <div class="md:col-span-3 rounded-2xl border border-[#e3e6e1] bg-[#fcfdfb] p-3 text-xs space-y-1">
+          <div class="font-semibold text-[#242926]">오늘 누적 · <span id="widget-today-hours" class="tabular-nums">0.0h</span></div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-[#e8ece6] bg-[#f8f9f7] p-3.5 text-xs text-[#5e6660] leading-relaxed">
+        <strong class="text-[#242926]">휴대폰 홈 화면 &amp; 위젯 안내:</strong> 브라우저 메뉴에서 <strong>‘홈 화면에 추가’</strong>를 누르면 앱처럼 바로 실행할 수 있습니다.
+        타이머는 시작 시각 타임스탬프 기준으로 계산되어 화면이 꺼지거나 앱을 잠시 닫아도 이어서 기록됩니다. 계정에 로그인하면 여러 기기에서 데이터가 실시간으로 동기화됩니다.
+      </div>
+    </div>
+  </div>
+
+  <main id="main-dashboard-shell" class="max-w-6xl mx-auto space-y-5">
+    <!-- 최상단 브랜드 헤더: Time Tracker 명시 -->
+    <header class="clean-card px-5 py-4 sm:px-7 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-3 flex-wrap">
+          <!-- Crisp 36x36 custom SVG logo -->
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none" class="shrink-0 shadow-sm rounded-[10px]" aria-label="Time Tracker Logo">
+            <rect width="36" height="36" rx="10" fill="#242926" />
+            <circle cx="18" cy="18" r="10.2" stroke="#363e39" stroke-width="2.6" />
+            <circle cx="18" cy="18" r="10.2" stroke="#45c4b0" stroke-width="2.6" stroke-dasharray="18 47" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            <circle cx="18" cy="18" r="10.2" stroke="#e38bc4" stroke-width="2.6" stroke-dasharray="14 51" stroke-dashoffset="-21" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            <circle cx="18" cy="18" r="10.2" stroke="#f2cb4b" stroke-width="2.6" stroke-dasharray="11 54" stroke-dashoffset="-38" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            <path d="M18 12.2V18L21.8 20.6" stroke="#f4f5f3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="18" cy="18" r="1.4" fill="#f4f5f3" />
+          </svg>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#242926]">
+            time tracker
+          </h1>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#f3f5f2] text-[#5e6660] border border-[#e0e4de]">
+            Timer Blocks &amp; Analysis
+          </span>
+          <span id="header-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#f6f8f5] text-[#68706a] border border-[#e0e4de]">
+            <span id="header-sync-dot" class="w-1.5 h-1.5 rounded-full bg-[#bcc2b8]"></span>
+            <span id="header-sync-text">timetracker-d999b 연결 확인 중...</span>
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-[#7c847e]">
+          실시간 타이머로 기록한 시간대(몇 시부터 몇 시까지)가 캘린더 블록으로 쌓이고, 카테고리별 시간과 분석 그래프를 확인할 수 있습니다.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="cloud-auth-btn" type="button" class="clean-pill px-3.5 py-1.5 text-xs font-semibold bg-white text-[#242926] cursor-pointer flex items-center gap-2">
+          <img id="header-profile-avatar" src="" alt="" class="hidden w-5 h-5 rounded-full object-cover border border-[#d8dcd6]" />
+          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-[#bcc2b8]"></span>
+          <span id="cloud-auth-label">계정 로그인 / 만들기</span>
+        </button>
+        <button id="open-widget-mode-btn" type="button" class="clean-pill px-3.5 py-1.5 text-xs font-semibold bg-[#f4f5f3] text-[#242926] cursor-pointer">
+          위젯 모드 (Widget View)
+        </button>
+        <button id="open-category-manager-btn" type="button" class="clean-pill px-3.5 py-1.5 text-xs font-semibold bg-[#f6f8f5] text-[#242926] cursor-pointer">
+          카테고리 관리 · HEX 편집
+        </button>
+      </div>
+    </header>
+
+    <!-- 라이브 타이머 바 (타임스탬프 기반 화면 꺼짐/백그라운드 유지) -->
+    <section class="clean-card p-5 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="space-y-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="timer-active-dot" class="w-3 h-3 rounded-full bg-[#e6735c] inline-block"></span>
+            <span id="timer-active-tag-label" class="text-sm font-semibold text-[#242926]">work</span>
+            <span id="timer-live-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#f2f4f1] text-[#68706a]">
+              대기 중 · 1블록 = 15분
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <input
+              id="timer-memo-input"
+              type="text"
+              maxlength="60"
+              placeholder="할 일 / 메모 (선택, 예: 기획서 작성, 독서)"
+              class="px-3 py-1 rounded-xl border border-[#e3e6e1] bg-[#fafbf9] text-xs text-[#242926] w-full sm:w-64 focus:outline-none focus:border-[#242926]"
+            />
+            <label class="inline-flex items-center gap-1.5 text-xs text-[#68706a] cursor-pointer select-none">
+              <input id="timer-sound-toggle" type="checkbox" checked class="rounded border-[#bcc2b8]" />
+              <span>블록/알림 사운드</span>
+            </label>
+          </div>
+
+          <div class="flex items-baseline gap-4 flex-wrap">
+            <div id="live-timer-clock" class="text-4xl sm:text-5xl font-semibold tracking-tight text-[#242926] tabular-nums">
+              00:00:00
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:items-end gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="timer-start-btn" type="button" class="clean-pill px-4 py-2 text-xs font-semibold bg-[#242926] text-white hover:bg-[#3a423d] cursor-pointer">
+              Clock In (시작)
+            </button>
+            <button id="timer-finish-btn" type="button" class="clean-pill px-3.5 py-2 text-xs font-semibold bg-[#e8f5ec] text-[#1f5c34] hover:bg-[#d5ebd9] cursor-pointer">
+              Clock Out (저장)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 빠른 카테고리 선택 칩 (HEX 코드 미노출) -->
+      <div class="mt-4 pt-3.5 border-t border-[#eef0ec] flex items-center justify-between gap-2 flex-wrap">
+        <div id="quick-category-chips" class="flex flex-wrap items-center gap-1.5">
+          <!-- JS 렌더링 -->
+        </div>
+        <button id="inline-edit-active-cat-btn" type="button" class="text-xs font-medium text-[#5e6660] hover:text-[#242926] underline underline-offset-2 cursor-pointer">
+          카테고리 이름/색상 수정
+        </button>
+      </div>
+    </section>
+
+    <!-- 구글 캘린더 스타일 타임블록 뷰 (주간 / 일간 전환 + Clock In / Clock Out 자동 타임블로킹) -->
+    <section class="clean-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-semibold text-[#242926]">
+              Timer Calendar Blocks
+            </h2>
+            <span id="calendar-range-title" class="text-xs sm:text-sm font-semibold text-[#5e6660] tabular-nums">
+              <!-- JS 렌더링 -->
+            </span>
+          </div>
+          <p class="text-xs text-[#7c847e]">
+            실제로 Clock In / Clock Out 한 시간대 또는 수동 기록한 정확한 시간(시·분) 블록을 클릭해 수정하거나 삭제할 수 있습니다.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="cal-quick-add-btn" type="button" class="clean-pill px-3 py-1 text-xs font-semibold bg-[#242926] text-white cursor-pointer">
+            + 수동 기록
+          </button>
+          <button id="prev-day-btn" type="button" class="clean-pill px-2.5 py-1 text-xs font-medium bg-white text-[#242926] cursor-pointer">◀</button>
+          <button id="today-jump-btn" type="button" class="clean-pill px-2.5 py-1 text-xs font-medium bg-white text-[#242926] cursor-pointer">오늘</button>
+          <button id="next-day-btn" type="button" class="clean-pill px-2.5 py-1 text-xs font-medium bg-white text-[#242926] cursor-pointer">▶</button>
+          <div class="inline-flex items-center rounded-xl border border-[#d8dcd6] bg-[#f6f7f5] p-1">
+            <button id="cal-view-week-btn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer">
+              주간 (Week)
+            </button>
+            <button id="cal-view-day-btn" type="button" class="px-3 py-1 rounded-lg text-xs font-medium text-[#68706a] hover:text-[#242926] cursor-pointer">
+              일간 (Day)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 구글 캘린더 그리드 -->
+      <div class="rounded-2xl border border-[#e3e6e1] bg-white overflow-hidden">
+        <div class="overflow-x-auto custom-scroll">
+          <div id="gcal-grid-wrapper" class="min-w-[680px]">
+            <!-- JS로 헤더 + 시간축 + 타임블록 렌더링 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Analysis Graph (Weekly / Daily 비교 차트 + 카테고리 필터) -->
+    <section class="clean-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-[#242926]">Analysis Graph</h2>
+          <p class="text-xs text-[#7c847e]">카테고리를 여러 개 눌러 주간(Weekly) 또는 일간(Daily) 시간 추이를 비교하세요.</p>
+        </div>
+        <div class="inline-flex items-center rounded-xl border border-[#d8dcd6] bg-[#f6f7f5] p-1 self-start md:self-auto">
+          <button id="granularity-weekly-btn" type="button" class="px-3.5 py-1 rounded-lg text-xs font-semibold bg-[#f7d768] text-[#242926] cursor-pointer transition-colors">
+            Weekly
+          </button>
+          <button id="granularity-daily-btn" type="button" class="px-3.5 py-1 rounded-lg text-xs font-medium text-[#68706a] hover:text-[#242926] cursor-pointer transition-colors">
+            Daily
+          </button>
+        </div>
+      </div>
+
+      <div id="analysis-filter-pills" class="flex flex-wrap items-center gap-1.5">
+        <!-- JS 렌더링 -->
+      </div>
+
+      <div class="rounded-2xl border border-[#e3e6e1] bg-[#fcfdfb] p-3 sm:p-4 overflow-x-auto custom-scroll">
+        <svg id="analysis-line-svg" viewBox="0 0 860 280" class="w-full min-w-[540px] h-auto" role="img" aria-label="Category Analysis Graph"></svg>
+      </div>
+
+      <div id="analysis-chart-readout" class="text-xs text-[#68706a] min-h-[1.25rem]">
+        그래프의 점을 클릭하거나 마우스를 올리면 상세 시간이 표시됩니다.
+      </div>
+    </section>
+
+    <!-- 하단 위젯 영역: 선택 카테고리 시간 링 카드 + 태그 분포 도넛 카드 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- 선택 카테고리 사용 시간 링 카드 (Daily / Weekly 누적 시간 표시) -->
+      <div class="lg:col-span-5 clean-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-[#7c847e] uppercase tracking-wider">Category Ring</span>
+          <select id="goal-category-select" class="px-2.5 py-1 rounded-xl border border-[#d8dcd6] bg-white text-xs font-medium text-[#242926] focus:outline-none">
+            <!-- JS 렌더링 -->
+          </select>
+        </div>
+
+        <div class="flex items-center gap-5 my-auto py-1">
+          <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+            <svg id="goal-ring-svg" viewBox="0 0 140 140" class="w-32 h-32 -rotate-90" role="img" aria-label="Selected Category Time Ring">
+              <!-- JS 렌더링 -->
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="goal-ring-pct" class="text-xl sm:text-2xl font-bold text-[#242926] tabular-nums leading-none">0.0h</span>
+              <span id="goal-ring-mode-hint" class="text-[10px] text-[#7c847e] mt-1">Weekly 기준</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 min-w-0">
+            <div id="goal-ring-category-name" class="text-lg font-bold text-[#242926] truncate">friends</div>
+            <div id="goal-ring-hours-ratio" class="text-base sm:text-lg font-semibold text-[#242926] tabular-nums">Daily 0.0h · Weekly 0.0h</div>
+            <p class="text-[11px] text-[#7c847e] leading-snug">
+              선택한 카테고리에 Daily 및 Weekly 기준으로 얼마나 시간을 썼는지 보여줍니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 태그 분포 도넛 카드 -->
+      <div class="lg:col-span-7 clean-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <span class="text-xs font-semibold text-[#7c847e] uppercase tracking-wider">Tag Distribution</span>
+            <div id="header-date-range" class="text-xs text-[#68706a] mt-0.5 tabular-nums"></div>
+          </div>
+          <div class="text-right">
+            <span class="text-[11px] text-[#7c847e]">선택일 합계</span>
+            <div class="text-lg font-bold text-[#242926] tabular-nums"><span id="total-focused-hours">0.0</span>h</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-6">
+          <div class="relative w-40 h-40 shrink-0 flex items-center justify-center">
+            <svg id="donut-chart-svg" viewBox="0 0 200 200" class="w-40 h-40 -rotate-90" role="img" aria-label="Tag Distribution Donut Chart"></svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+              <span class="text-[11px] font-medium text-[#7c847e]">Tag</span>
+              <span class="text-[11px] font-medium text-[#7c847e]">Distribution</span>
+            </div>
+          </div>
+
+          <div id="tag-breakdown-list" class="w-full flex-1 space-y-1 max-h-48 overflow-y-auto custom-scroll">
+            <!-- JS 렌더링 -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 타이머 블록 생성 / 수정 모달 (정확한 시:분 입력 지원) -->
+  <div id="block-editor-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 backdrop-blur-[1px] p-4">
+    <div class="clean-card w-full max-w-md p-6 space-y-4 bg-white">
+      <div class="flex items-center justify-between border-b border-[#eef0ec] pb-3">
+        <h3 id="block-modal-title" class="text-base font-bold text-[#242926]">타이머 블록 기록</h3>
+        <button id="close-block-modal-btn" type="button" class="clean-pill w-8 h-8 text-xs font-semibold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <form id="block-editor-form" class="space-y-3">
+        <div>
+          <label for="block-title-input" class="block text-xs font-medium text-[#68706a] mb-1">일정 / 메모 제목</label>
+          <input id="block-title-input" type="text" maxlength="60" placeholder="예: morning routine, study" class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] focus:outline-none focus:border-[#242926]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="block-date-input" class="block text-xs font-medium text-[#68706a] mb-1">날짜</label>
+            <input id="block-date-input" type="date" required class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] focus:outline-none focus:border-[#242926]" />
+          </div>
+          <div>
+            <label for="block-category-select" class="block text-xs font-medium text-[#68706a] mb-1">카테고리</label>
+            <select id="block-category-select" class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] bg-white focus:outline-none focus:border-[#242926]">
+              <!-- JS 렌더링 -->
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="block-start-time" class="block text-xs font-medium text-[#68706a] mb-1">시작 시간 (시:분)</label>
+            <input id="block-start-time" type="time" step="60" required class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] bg-white tabular-nums focus:outline-none focus:border-[#242926]" />
+          </div>
+          <div>
+            <label for="block-end-time" class="block text-xs font-medium text-[#68706a] mb-1">끝난 시간 (시:분)</label>
+            <input id="block-end-time" type="time" step="60" required class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] bg-white tabular-nums focus:outline-none focus:border-[#242926]" />
+          </div>
+        </div>
+
+        <div id="block-duration-readout" class="rounded-xl border border-[#e3e6e1] bg-[#f8f9f7] px-3 py-2 text-xs text-[#5e6660] flex items-center justify-between">
+          <span>총 기록 시간</span>
+          <strong id="block-duration-value" class="text-[#242926] tabular-nums">1시간 (60분)</strong>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button id="delete-block-btn" type="button" class="hidden clean-pill px-3.5 py-2 text-xs font-semibold text-[#8f3d3d] bg-[#fdf5f5] cursor-pointer">
+            삭제
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancel-block-btn" type="button" class="clean-pill px-4 py-2 text-xs font-medium bg-white text-[#68706a] cursor-pointer">
+              취소
+            </button>
+            <button type="submit" class="clean-pill px-4 py-2 text-xs font-semibold bg-[#242926] text-white cursor-pointer">
+              저장
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 카테고리 추가 / 수정 / HEX 컬러 커스터마이징 모달 -->
+  <div id="category-manager-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 backdrop-blur-[1px] p-4">
+    <div class="clean-card w-full max-w-2xl p-6 space-y-5 bg-white max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-[#eef0ec] pb-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-[#242926]">카테고리 관리 &amp; HEX 컬러 커스터마이징</h3>
+          <p class="text-xs text-[#7c847e]">카테고리 이름, HEX 색상 코드(#RRGGBB), 주간·일간 목표 시간을 자유롭게 수정할 수 있습니다.</p>
+        </div>
+        <button id="close-cat-modal-btn" type="button" class="clean-pill w-8 h-8 text-xs font-semibold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- 새 카테고리 추가 폼 -->
+      <form id="add-category-form" class="rounded-2xl border border-[#e3e6e1] bg-[#f9faf8] p-4 space-y-3">
+        <div class="text-xs font-semibold text-[#363c38]">새 카테고리 추가</div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-4">
+            <label for="new-cat-name" class="block text-[11px] font-medium text-[#68706a] mb-1">이름</label>
+            <input id="new-cat-name" type="text" required maxlength="24" placeholder="예: study, reading" class="w-full px-3 py-1.5 rounded-xl border border-[#d8dcd6] bg-white text-xs text-[#242926] focus:outline-none focus:border-[#242926]" />
+          </div>
+
+          <div class="sm:col-span-4">
+            <label for="new-cat-hex" class="block text-[11px] font-medium text-[#68706a] mb-1">HEX 코드</label>
+            <div class="flex items-center gap-1.5">
+              <input id="new-cat-picker" type="color" value="#6fa8dc" class="w-8 h-8 rounded-lg border border-[#d8dcd6] cursor-pointer p-0.5 bg-white shrink-0" />
+              <input id="new-cat-hex" type="text" value="#6fa8dc" maxlength="7" placeholder="#6fa8dc" class="w-full px-2.5 py-1.5 rounded-xl border border-[#d8dcd6] bg-white text-xs font-mono text-[#242926] focus:outline-none focus:border-[#242926]" />
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="new-cat-weekly-goal" class="block text-[11px] font-medium text-[#68706a] mb-1">주간목표(h)</label>
+            <input id="new-cat-weekly-goal" type="number" min="0.5" max="168" step="0.5" value="5" class="w-full px-2.5 py-1.5 rounded-xl border border-[#d8dcd6] bg-white text-xs text-[#242926] tabular-nums focus:outline-none" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <button type="submit" class="w-full clean-pill py-1.5 px-3 text-xs font-semibold bg-[#242926] text-white cursor-pointer">
+              추가
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- 기존 카테고리 목록 편집 -->
+      <div class="space-y-2">
+        <div class="text-xs font-semibold text-[#363c38]">기존 카테고리 목록 (변경 즉시 반영)</div>
+        <div id="category-editor-list" class="space-y-2">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 계정 만들기 / 로그인 / 프로필 사진 / Google 연결 모달 -->
+  <div id="account-auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 backdrop-blur-[1px] p-4">
+    <div class="clean-card w-full max-w-md p-6 space-y-4 bg-white max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-[#eef0ec] pb-3">
+        <div>
+          <h3 class="text-base font-bold text-[#242926]">계정 &amp; 클라우드 동기화</h3>
+          <p id="account-modal-sub" class="text-xs text-[#7c847e]">timetracker-d999b 계정으로 로그인하거나 새 계정을 만드세요.</p>
+        </div>
+        <button id="close-account-modal-btn" type="button" class="clean-pill w-8 h-8 text-xs font-semibold flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <!-- 동기화 상태 배너 -->
+      <div id="cloud-sync-status-banner" class="rounded-xl border border-[#e3e6e1] bg-[#f6f8f5] px-3 py-2 text-[11px] text-[#5e6660] flex items-center gap-2">
+        <span id="cloud-sync-status-indicator" class="w-2 h-2 rounded-full bg-[#bcc2b8] shrink-0"></span>
+        <span id="cloud-sync-status-text" class="truncate">timetracker-d999b 동기화 상태 확인 중...</span>
+      </div>
+
+      <!-- 뷰 1: 로그아웃 상태 (로그인 / 새 계정 만들기 + Google 로그인) -->
+      <div id="account-signed-out-view" class="space-y-3.5">
+        <div class="inline-flex items-center rounded-xl border border-[#d8dcd6] bg-[#f6f7f5] p-1 w-full">
+          <button id="auth-tab-login-btn" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer">
+            로그인
+          </button>
+          <button id="auth-tab-register-btn" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer">
+            새 계정 만들기
+          </button>
+        </div>
+
+        <form id="account-auth-form" class="space-y-3">
+          <div>
+            <label for="account-username-input" class="block text-xs font-medium text-[#68706a] mb-1">이메일 또는 아이디</label>
+            <input id="account-username-input" type="text" required minlength="2" maxlength="80" placeholder="예: name@example.com 또는 my_timer" class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] focus:outline-none focus:border-[#242926]" />
+          </div>
+          <div>
+            <label for="account-password-input" class="block text-xs font-medium text-[#68706a] mb-1">비밀번호 (6자 이상)</label>
+            <input id="account-password-input" type="password" required minlength="6" maxlength="64" placeholder="6자 이상 비밀번호 입력" class="w-full px-3 py-2 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] focus:outline-none focus:border-[#242926]" />
+          </div>
+          <div id="account-modal-feedback" class="hidden rounded-xl px-3 py-2 text-xs leading-relaxed border"></div>
+          <button id="account-submit-btn" type="submit" class="w-full clean-pill py-2 text-xs font-semibold bg-[#242926] text-white cursor-pointer">
+            로그인하기
+          </button>
+        </form>
+
+        <div class="relative py-1 flex items-center justify-center">
+          <span class="w-full border-t border-[#eef0ec]"></span>
+          <span class="px-2.5 text-[11px] text-[#939b95] bg-white shrink-0">또는</span>
+          <span class="w-full border-t border-[#eef0ec]"></span>
+        </div>
+
+        <button id="google-connect-btn" type="button" class="w-full clean-pill py-2.5 px-4 text-xs font-semibold bg-white text-[#242926] border-[#bcc2b8] hover:bg-[#f6f8f5] cursor-pointer flex items-center justify-center gap-2">
+          <span class="w-4 h-4 rounded-full bg-[#242926] text-white text-[10px] font-bold flex items-center justify-center">G</span>
+          <span id="google-connect-label">Google 계정으로 계속하기</span>
+        </button>
+      </div>
+
+      <!-- 뷰 2: 로그인 상태 (계정 정보 · 프로필 사진 · 동기화 상태 · 로그아웃) -->
+      <div id="account-signed-in-view" class="hidden space-y-3.5">
+        <div class="rounded-2xl border border-[#e3e6e1] bg-[#f8f9f7] p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[11px] text-[#7c847e]">로그인된 계정</div>
+            <div id="account-current-username" class="text-sm font-bold text-[#242926] truncate"></div>
+            <div id="account-current-email-sub" class="text-[11px] text-[#68706a] truncate"></div>
+          </div>
+          <button id="account-logout-btn" type="button" class="clean-pill px-3.5 py-1.5 text-xs font-semibold bg-white text-[#8f3d3d] cursor-pointer shrink-0">
+            로그아웃
+          </button>
+        </div>
+
+        <!-- 프로필 사진 설정 -->
+        <div class="rounded-2xl border border-[#e3e6e1] bg-[#fafbf9] p-3.5 space-y-2.5">
+          <div class="flex items-center gap-3.5">
+            <div id="modal-avatar-fallback" class="w-14 h-14 rounded-full bg-[#242926] text-white text-base font-bold flex items-center justify-center shrink-0">
+              TT
+            </div>
+            <img id="modal-profile-avatar" src="" alt="프로필 사진" class="hidden w-14 h-14 rounded-full object-cover border border-[#d8dcd6] shrink-0" />
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="text-xs font-semibold text-[#242926]">프로필 사진</div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <label class="clean-pill px-3 py-1 text-[11px] font-semibold bg-white text-[#242926] cursor-pointer">
+                  사진 선택
+                  <input id="profile-avatar-file-input" type="file" accept="image/*" class="hidden" />
+                </label>
+                <button id="profile-avatar-clear-btn" type="button" class="clean-pill px-2.5 py-1 text-[11px] font-medium bg-white text-[#8f3d3d] cursor-pointer">
+                  제거
+                </button>
+              </div>
+            </div>
+          </div>
+          <input
+            id="profile-avatar-url-input"
+            type="url"
+            placeholder="프로필 이미지 URL 입력 (선택, https://...)"
+            class="w-full px-3 py-1.5 rounded-xl border border-[#d8dcd6] bg-white text-xs text-[#242926] focus:outline-none focus:border-[#242926]"
+          />
+        </div>
+
+        <div id="account-signed-in-feedback" class="hidden rounded-xl px-3 py-2 text-xs leading-relaxed border"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'time_tracker_studio_v3';
+      const PER_ACCOUNT_BACKUP_PREFIX = 'time_tracker_account_cache_v2_';
+      const HOURS = 24;
+      const SLOTS_PER_HOUR = 4; // 15분
+      const TOTAL_SLOTS = HOURS * SLOTS_PER_HOUR; // 96칸
+      const SECONDS_PER_SLOT = 15 * 60; // 900초
+
+      const DEFAULT_CATEGORIES = [
+        { id: 'sleep', name: 'sleep', color: '#7ea6e0', weeklyGoalH: 56, dailyGoalH: 8 },
+        { id: 'work', name: 'work', color: '#e38bc4', weeklyGoalH: 35, dailyGoalH: 5 },
+        { id: 'exercise', name: 'exercise', color: '#f2cb4b', weeklyGoalH: 6, dailyGoalH: 1 },
+        { id: 'dating', name: 'dating', color: '#dc4c3e', weeklyGoalH: 6, dailyGoalH: 1 },
+        { id: 'friends', name: 'friends', color: '#c91884', weeklyGoalH: 4, dailyGoalH: 1 },
+        { id: 'family', name: 'family', color: '#2b3990', weeklyGoalH: 8, dailyGoalH: 1.5 },
+        { id: 'hobbies', name: 'hobbies', color: '#45c4b0', weeklyGoalH: 7, dailyGoalH: 1 },
+        { id: 'relaxation', name: 'relaxation', color: '#78b833', weeklyGoalH: 10, dailyGoalH: 1.5 },
+        { id: 'eat_getting_ready', name: 'eat, getting ready', color: '#ef6c18', weeklyGoalH: 12, dailyGoalH: 2 },
+        { id: 'travel', name: 'travel', color: '#8f7ae6', weeklyGoalH: 5, dailyGoalH: 1 }
+      ];
+
+      const WEEK_LABELS = ['W6', 'W9', 'W12', 'W15', 'W18', 'W21', 'W24', 'W27', 'W30', 'W32'];
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function safeNum(val, fallback = 0) {
+        const n = Number(val);
+        return Number.isFinite(n) ? n : fallback;
+      }
+
+      function normalizeHex(raw, fallback = '#7ea6e0') {
+        if (typeof raw !== 'string') return fallback;
+        let v = raw.trim();
+        if (!v.startsWith('#')) v = '#' + v;
+        if (/^#[0-9a-fA-F]{3}$/.test(v)) {
+          return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+        }
+        if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+          return v.toLowerCase();
+        }
+        return null;
+      }
+
+      function hexToSoftTint(hex, ratio = 0.84) {
+        const valid = normalizeHex(hex, '#7ea6e0') || '#7ea6e0';
+        const r = parseInt(valid.slice(1, 3), 16);
+        const g = parseInt(valid.slice(3, 5), 16);
+        const b = parseInt(valid.slice(5, 7), 16);
+        const blend = (c) => Math.round(c + (255 - c) * ratio);
+        return `rgb(${blend(r)}, ${blend(g)}, ${blend(b)})`;
+      }
+
+      function formatDateKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getTodayKey() {
+        return formatDateKey(new Date());
+      }
+
+      function shiftDateKey(dateKey, deltaDays) {
+        const parts = dateKey.split('-').map(Number);
+        const dt = new Date(parts[0] || 2027, (parts[1] || 1) - 1, parts[2] || 1);
+        dt.setDate(dt.getDate() + deltaDays);
+        return formatDateKey(dt);
+      }
+
+      function getWeekDates(centerDateKey) {
+        const parts = centerDateKey.split('-').map(Number);
+        const dt = new Date(parts[0] || 2027, (parts[1] || 1) - 1, parts[2] || 1);
+        const day = dt.getDay();
+        const diffToMon = day === 0 ? -6 : 1 - day;
+        const mon = new Date(dt);
+        mon.setDate(dt.getDate() + diffToMon);
+        const arr = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(mon);
+          d.setDate(mon.getDate() + i);
+          arr.push(formatDateKey(d));
+        }
+        return arr;
+      }
+
+      function minutesToTimeInputValue(mins) {
+        const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(safeNum(mins, 0))));
+        const hh = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const mm = String(clamped % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      function timeInputValueToMinutes(str, fallback = 0) {
+        if (typeof str !== 'string' || !str.includes(':')) return fallback;
+        const [hStr, mStr] = str.split(':');
+        const h = Number(hStr);
+        const m = Number(mStr);
+        if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+        return Math.max(0, Math.min(24 * 60 - 1, Math.floor(h) * 60 + Math.floor(m)));
+      }
+
+      function formatMinutesRange(startMin, durationMin) {
+        const s = Math.max(0, Math.min(24 * 60 - 1, Math.round(startMin)));
+        const e = Math.max(s + 1, Math.min(24 * 60, Math.round(s + Math.max(1, durationMin))));
+        const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        return `${fmt(s)} – ${fmt(e)}`;
+      }
+
+      function formatDurationKo(durationMin) {
+        const total = Math.max(0, Math.round(durationMin));
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        if (h > 0 && m > 0) return `${h}시간 ${m}분 (${total}분)`;
+        if (h > 0) return `${h}시간 (${total}분)`;
+        return `${m}분`;
+      }
+
+      function formatHMS(sec) {
+        const s = Math.max(0, Math.floor(safeNum(sec, 0)));
+        const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+        const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        return `${hh}:${mm}:${ss}`;
+      }
+
+      function createEmptyDaySlots() {
+        return new Array(TOTAL_SLOTS).fill(null);
+      }
+
+      function buildSampleWeeklySeries(categories) {
+        const presets = {
+          sleep: [54, 66, 70, 58, 63, 56, 67, 45, 64, 34],
+          work: [18, 28, 32, 42, 43, 35, 42, 36, 68, 26],
+          exercise: [4, 6, 5, 8, 7, 6, 9, 5, 7, 4],
+          dating: [3, 5, 7, 4, 6, 5, 8, 4, 5, 3],
+          friends: [2, 6, 4, 18, 5, 22, 39, 3, 9, 1],
+          family: [8, 10, 9, 11, 8, 10, 12, 7, 14, 6],
+          hobbies: [6, 8, 10, 7, 9, 11, 8, 6, 10, 5],
+          relaxation: [9, 11, 8, 12, 10, 9, 13, 8, 11, 6],
+          eat_getting_ready: [11, 12, 11, 13, 12, 11, 12, 10, 12, 7],
+          travel: [0, 4, 2, 9, 3, 7, 14, 2, 6, 0]
+        };
+        const series = {};
+        categories.forEach((cat, idx) => {
+          if (presets[cat.id]) {
+            series[cat.id] = [...presets[cat.id]];
+          } else {
+            series[cat.id] = WEEK_LABELS.map((_, i) => Number((3 + ((i * 2 + idx * 3) % 12)).toFixed(1)));
+          }
+        });
+        return series;
+      }
+
+      function syncDaySlotsFromCalendarBlocks(dateKey, targetState = state, calendarBlocks = null) {
+        const slots = createEmptyDaySlots();
+        const blocks = Array.isArray(calendarBlocks) ? calendarBlocks : (targetState?.calendarBlocks || []);
+        const dayBlocks = blocks.filter((b) => b.date === dateKey);
+        const slotDurations = Array.from({ length: TOTAL_SLOTS }, () => ({}));
+
+        dayBlocks.forEach((b) => {
+          const startMin = Math.max(0, Math.min(24 * 60 - 1, safeNum(b.startMin, 0)));
+          const endMin = Math.max(startMin + 1, Math.min(24 * 60, startMin + safeNum(b.durationMin, 1)));
+          const startSlot = Math.max(0, Math.floor(startMin / 15));
+          const endSlot = Math.min(TOTAL_SLOTS - 1, Math.floor((endMin - 1) / 15));
+          for (let idx = startSlot; idx <= endSlot; idx++) {
+            const slotStart = idx * 15;
+            const slotEnd = slotStart + 15;
+            const overlap = Math.max(0, Math.min(endMin, slotEnd) - Math.max(startMin, slotStart));
+            if (overlap > 0) {
+              slotDurations[idx][b.categoryId] = (slotDurations[idx][b.categoryId] || 0) + overlap;
+            }
+          }
+        });
+
+        for (let idx = 0; idx < TOTAL_SLOTS; idx++) {
+          const map = slotDurations[idx];
+          let bestCat = null;
+          let bestDur = 0;
+          Object.keys(map).forEach((catId) => {
+            if (map[catId] > bestDur) {
+              bestDur = map[catId];
+              bestCat = catId;
+            }
+          });
+          slots[idx] = bestCat;
+        }
+
+        if (targetState && targetState.days) {
+          targetState.days[dateKey] = slots;
+        }
+        return slots;
+      }
+
+      function buildClearedState() {
+        const today = getTodayKey();
+        const categories = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+        const emptySeries = {};
+        categories.forEach((c) => {
+          emptySeries[c.id] = new Array(WEEK_LABELS.length).fill(0);
+        });
+        return {
+          activeDate: today,
+          calendarView: 'week',
+          widgetMode: false,
+          activeCategoryId: categories[0].id,
+          goalCategoryId: categories[0].id,
+          granularity: 'weekly',
+          comparedCategoryIds: [categories[0].id],
+          categories,
+          calendarBlocks: [],
+          days: {
+            [today]: createEmptyDaySlots()
+          },
+          weeklySeries: emptySeries,
+          extraSecondsByDateCategory: {},
+          profileAvatarUrl: '',
+          googleLinkedEmail: '',
+          accountDisplayName: '',
+          soundEnabled: true,
+          timerPersisted: {
+            running: false,
+            paused: false,
+            startedAtMs: null,
+            sessionStartClockMs: null,
+            accumulatedActiveMs: 0,
+            currentSlotAccumMs: 0,
+            sessionFilledBlocks: 0,
+            speedMultiplier: 1,
+            memo: ''
+          }
+        };
+      }
+
+      function loadPersistedState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return buildClearedState();
+          const parsed = JSON.parse(raw);
+          const fallback = buildClearedState();
+
+          const categories = Array.isArray(parsed.categories) && parsed.categories.length > 0
+            ? parsed.categories.map((c, idx) => ({
+                id: String(c.id || `cat_${idx}`),
+                name: String(c.name || `category ${idx + 1}`),
+                color: normalizeHex(c.color, '#7ea6e0') || '#7ea6e0',
+                weeklyGoalH: Math.max(0.5, safeNum(c.weeklyGoalH, 5)),
+                dailyGoalH: Math.max(0.25, safeNum(c.dailyGoalH, 1))
+              }))
+            : fallback.categories;
+
+          const validIds = new Set(categories.map((c) => c.id));
+          const activeDate = typeof parsed.activeDate === 'string' ? parsed.activeDate : getTodayKey();
+          const activeCategoryId = validIds.has(parsed.activeCategoryId) ? parsed.activeCategoryId : categories[0].id;
+          const goalCategoryId = validIds.has(parsed.goalCategoryId) ? parsed.goalCategoryId : categories[0].id;
+          const granularity = parsed.granularity === 'daily' ? 'daily' : 'weekly';
+          const calendarView = parsed.calendarView === 'day' ? 'day' : 'week';
+
+          const comparedCategoryIds = Array.isArray(parsed.comparedCategoryIds)
+            ? parsed.comparedCategoryIds.filter((id) => validIds.has(id))
+            : fallback.comparedCategoryIds.filter((id) => validIds.has(id));
+
+          const calendarBlocks = Array.isArray(parsed.calendarBlocks)
+            ? parsed.calendarBlocks
+                .filter((b) => b && typeof b.date === 'string' && validIds.has(b.categoryId))
+                .map((b, idx) => {
+                  const sMin = Math.max(0, Math.min(24 * 60 - 1, Math.round(safeNum(b.startMin, 540))));
+                  const dMin = Math.max(1, Math.min(24 * 60 - sMin, Math.round(safeNum(b.durationMin, 60))));
+                  return {
+                    id: String(b.id || `blk_${idx}`),
+                    date: b.date,
+                    categoryId: b.categoryId,
+                    title: String(b.title || ''),
+                    startMin: sMin,
+                    durationMin: dMin
+                  };
+                })
+            : [];
+
+          const days = {};
+          if (parsed.days && typeof parsed.days === 'object') {
+            Object.keys(parsed.days).forEach((dKey) => {
+              const arr = parsed.days[dKey];
+              const clean = createEmptyDaySlots();
+              if (Array.isArray(arr)) {
+                for (let i = 0; i < TOTAL_SLOTS; i++) {
+                  clean[i] = typeof arr[i] === 'string' && validIds.has(arr[i]) ? arr[i] : null;
+                }
+              }
+              days[dKey] = clean;
+            });
+          }
+          if (!days[activeDate]) {
+            days[activeDate] = createEmptyDaySlots();
+          }
+
+          const weeklySeries = {};
+          const sampleSeries = buildSampleWeeklySeries(categories);
+          categories.forEach((cat) => {
+            const rawArr = parsed.weeklySeries?.[cat.id];
+            if (Array.isArray(rawArr) && rawArr.length === WEEK_LABELS.length) {
+              weeklySeries[cat.id] = rawArr.map((v) => Math.max(0, safeNum(v, 0)));
+            } else {
+              weeklySeries[cat.id] = sampleSeries[cat.id];
+            }
+          });
+
+          const tp = parsed.timerPersisted || {};
+
+          return {
+            activeDate,
+            calendarView,
+            widgetMode: Boolean(parsed.widgetMode),
+            activeCategoryId,
+            goalCategoryId,
+            granularity,
+            comparedCategoryIds: comparedCategoryIds.length > 0 ? comparedCategoryIds : [categories[0].id],
+            categories,
+            calendarBlocks,
+            days,
+            weeklySeries,
+            extraSecondsByDateCategory: parsed.extraSecondsByDateCategory && typeof parsed.extraSecondsByDateCategory === 'object'
+              ? parsed.extraSecondsByDateCategory
+              : {},
+            profileAvatarUrl: typeof parsed.profileAvatarUrl === 'string' ? parsed.profileAvatarUrl : '',
+            googleLinkedEmail: typeof parsed.googleLinkedEmail === 'string' ? parsed.googleLinkedEmail : '',
+            accountDisplayName: typeof parsed.accountDisplayName === 'string' ? parsed.accountDisplayName : '',
+            soundEnabled: parsed.soundEnabled !== false,
+            timerPersisted: {
+              running: Boolean(tp.running),
+              paused: Boolean(tp.paused),
+              startedAtMs: typeof tp.startedAtMs === 'number' ? tp.startedAtMs : null,
+              sessionStartClockMs: typeof tp.sessionStartClockMs === 'number' ? tp.sessionStartClockMs : null,
+              accumulatedActiveMs: Math.max(0, safeNum(tp.accumulatedActiveMs, 0)),
+              currentSlotAccumMs: Math.max(0, safeNum(tp.currentSlotAccumMs, 0)),
+              sessionFilledBlocks: Math.max(0, Math.floor(safeNum(tp.sessionFilledBlocks, 0))),
+              speedMultiplier: [1, 30, 120].includes(safeNum(tp.speedMultiplier, 1)) ? safeNum(tp.speedMultiplier, 1) : 1,
+              memo: typeof tp.memo === 'string' ? tp.memo : ''
+            }
+          };
+        } catch (_err) {
+          return buildClearedState();
+        }
+      }
+
+      let state = loadPersistedState();
+      let lastObservedNowMs = Date.now();
+      let timerTickId = null;
+      let editingBlockId = null;
+      let authModalMode = 'login'; // 'login' | 'register'
+      let currentSignedInAccountLabel = '';
+      let currentSignedInAccountEmail = '';
+
+      function getAccountCacheKey(identifier) {
+        const clean = String(identifier || '').trim().toLowerCase().replace(/[^a-z0-9._@-]+/g, '_');
+        return clean ? `${PER_ACCOUNT_BACKUP_PREFIX}${clean}` : '';
+      }
+
+      function savePerAccountLocalCache(identifier, payloadObj) {
+        const key = getAccountCacheKey(identifier);
+        if (!key || !payloadObj) return;
+        try {
+          localStorage.setItem(key, JSON.stringify(payloadObj));
+        } catch (_e) {
+          // 용량 초과 등 로컬 저장 실패 무시
+        }
+      }
+
+      function readPerAccountLocalCache(identifier) {
+        const key = getAccountCacheKey(identifier);
+        if (!key) return null;
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch (_e) {
+          return null;
+        }
+      }
+
+      function getActiveAccountName() {
+        if (currentSignedInAccountLabel) return currentSignedInAccountLabel;
+        return state.accountDisplayName || state.googleLinkedEmail || '';
+      }
+
+      function setActiveAccountName(label, email = '') {
+        currentSignedInAccountLabel = label ? String(label).trim() : '';
+        if (email !== undefined) {
+          currentSignedInAccountEmail = email ? String(email).trim() : '';
+        }
+        state.accountDisplayName = currentSignedInAccountLabel;
+      }
+
+      function serializeTrackableData(st) {
+        return {
+          activeDate: st.activeDate,
+          calendarView: st.calendarView,
+          activeCategoryId: st.activeCategoryId,
+          goalCategoryId: st.goalCategoryId,
+          granularity: st.granularity,
+          comparedCategoryIds: st.comparedCategoryIds,
+          categories: st.categories,
+          calendarBlocks: st.calendarBlocks,
+          days: st.days,
+          weeklySeries: st.weeklySeries,
+          extraSecondsByDateCategory: st.extraSecondsByDateCategory,
+          profileAvatarUrl: st.profileAvatarUrl || '',
+          googleLinkedEmail: st.googleLinkedEmail || '',
+          accountDisplayName: st.accountDisplayName || '',
+          soundEnabled: st.soundEnabled,
+          timerPersisted: st.timerPersisted
+        };
+      }
+
+      function setAccountModalFeedback(message, tone = 'info') {
+        const outBox = $('account-modal-feedback');
+        const inBox = $('account-signed-in-feedback');
+        const targets = [outBox, inBox].filter(Boolean);
+        targets.forEach((box) => {
+          if (!message) {
+            box.textContent = '';
+            box.className = 'hidden rounded-xl px-3 py-2 text-xs leading-relaxed border';
+            return;
+          }
+          box.textContent = message;
+          if (tone === 'error') {
+            box.className = 'rounded-xl px-3 py-2 text-xs leading-relaxed border bg-[#fdf5f5] border-[#f2c8c8] text-[#8f3d3d]';
+          } else if (tone === 'success') {
+            box.className = 'rounded-xl px-3 py-2 text-xs leading-relaxed border bg-[#f1faf4] border-[#bfe3ca] text-[#1f5c34]';
+          } else {
+            box.className = 'rounded-xl px-3 py-2 text-xs leading-relaxed border bg-[#f6f8f5] border-[#dce0da] text-[#4e5650]';
+          }
+        });
+      }
+
+      function renderProfileAvatarUI() {
+        const activeUser = getActiveAccountName();
+        const avatarUrl = (state.profileAvatarUrl || '').trim();
+        const headerImg = $('header-profile-avatar');
+        const dotEl = $('cloud-status-dot');
+        const labelEl = $('cloud-auth-label');
+        const modalImg = $('modal-profile-avatar');
+        const modalFallback = $('modal-avatar-fallback');
+        const urlInput = $('profile-avatar-url-input');
+        const googleLabel = $('google-connect-label');
+
+        const displayName = activeUser || state.googleLinkedEmail || '';
+        if (labelEl) {
+          labelEl.textContent = displayName ? `${displayName} 계정` : '계정 로그인 / 만들기';
+        }
+        if (dotEl) {
+          dotEl.className = displayName
+            ? 'w-2 h-2 rounded-full bg-[#2e9e5b]'
+            : 'w-2 h-2 rounded-full bg-[#bcc2b8]';
+        }
+
+        if (headerImg) {
+          if (avatarUrl) {
+            headerImg.src = avatarUrl;
+            headerImg.classList.remove('hidden');
+            if (dotEl) dotEl.classList.add('hidden');
+          } else {
+            headerImg.src = '';
+            headerImg.classList.add('hidden');
+            if (dotEl) dotEl.classList.remove('hidden');
+          }
+        }
+
+        if (modalImg && modalFallback) {
+          const initial = (displayName || 'TT').slice(0, 2).toUpperCase();
+          modalFallback.textContent = initial;
+          if (avatarUrl) {
+            modalImg.src = avatarUrl;
+            modalImg.classList.remove('hidden');
+            modalFallback.classList.add('hidden');
+          } else {
+            modalImg.src = '';
+            modalImg.classList.add('hidden');
+            modalFallback.classList.remove('hidden');
+          }
+        }
+
+        if (urlInput && document.activeElement !== urlInput) {
+          urlInput.value = avatarUrl;
+        }
+
+        if (googleLabel) {
+          googleLabel.textContent = authModalMode === 'register'
+            ? 'Google 계정으로 시작하기'
+            : 'Google 계정으로 로그인';
+        }
+      }
+
+      function updateAccountHeaderBadge() {
+        renderProfileAvatarUI();
+      }
+
+      function syncAuthModalUI() {
+        const activeUser = getActiveAccountName();
+        const signedOutView = $('account-signed-out-view');
+        const signedInView = $('account-signed-in-view');
+        const currentNameEl = $('account-current-username');
+        const currentEmailSubEl = $('account-current-email-sub');
+        const loginTab = $('auth-tab-login-btn');
+        const registerTab = $('auth-tab-register-btn');
+        const submitBtn = $('account-submit-btn');
+
+        const isSignedIn = Boolean(activeUser);
+        if (signedOutView) {
+          signedOutView.classList.toggle('hidden', isSignedIn);
+        }
+        if (signedInView) {
+          signedInView.classList.toggle('hidden', !isSignedIn);
+        }
+
+        if (currentNameEl) {
+          currentNameEl.textContent = activeUser || '';
+        }
+        if (currentEmailSubEl) {
+          const subText = currentSignedInAccountEmail && currentSignedInAccountEmail !== activeUser
+            ? currentSignedInAccountEmail
+            : (state.googleLinkedEmail && state.googleLinkedEmail !== activeUser ? state.googleLinkedEmail : '클라우드 계정 연결됨');
+          currentEmailSubEl.textContent = subText;
+        }
+
+        const isLogin = authModalMode === 'login';
+        if (loginTab) {
+          loginTab.className = isLogin
+            ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer';
+        }
+        if (registerTab) {
+          registerTab.className = !isLogin
+            ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer';
+        }
+        if (submitBtn) {
+          submitBtn.textContent = isLogin ? '로그인하기' : '계정 만들기';
+        }
+        renderProfileAvatarUI();
+        if (typeof window.__updateCloudSyncStatusUI === 'function') {
+          window.__updateCloudSyncStatusUI();
+        }
+      }
+
+      function openAccountModal(mode = 'login') {
+        authModalMode = mode;
+        const modal = $('account-auth-modal');
+        if (!modal) return;
+        if ($('account-username-input')) $('account-username-input').value = '';
+        if ($('account-password-input')) $('account-password-input').value = '';
+        setAccountModalFeedback('');
+        syncAuthModalUI();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeAccountModal() {
+        const modal = $('account-auth-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        setAccountModalFeedback('');
+      }
+
+      function persist() {
+        const serialized = serializeTrackableData(state);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
+        } catch (_e) {
+          // 무시
+        }
+        const activeUser = getActiveAccountName();
+        if (activeUser) {
+          savePerAccountLocalCache(activeUser, serialized);
+        }
+        if (currentSignedInAccountEmail) {
+          savePerAccountLocalCache(currentSignedInAccountEmail, serialized);
+        }
+        if (typeof window.__saveCloudState === 'function') {
+          window.__saveCloudState(serialized);
+        }
+      }
+
+      function updateAccountHeaderBadge() {
+        renderProfileAvatarUI();
+      }
+
+      function syncAuthModalUI() {
+        const activeUser = getActiveAccountName();
+        const banner = $('account-current-banner');
+        const currentNameEl = $('account-current-username');
+        const loginTab = $('auth-tab-login-btn');
+        const registerTab = $('auth-tab-register-btn');
+        const submitBtn = $('account-submit-btn');
+
+        if (banner && currentNameEl) {
+          if (activeUser) {
+            banner.classList.remove('hidden');
+            currentNameEl.textContent = activeUser;
+          } else {
+            banner.classList.add('hidden');
+          }
+        }
+
+        const isLogin = authModalMode === 'login';
+        if (loginTab) {
+          loginTab.className = isLogin
+            ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer';
+        }
+        if (registerTab) {
+          registerTab.className = !isLogin
+            ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer';
+        }
+        if (submitBtn) {
+          submitBtn.textContent = isLogin ? '로그인하기' : '계정 만들기';
+        }
+        if (typeof window.__updateCloudSyncStatusUI === 'function') {
+          window.__updateCloudSyncStatusUI();
+        }
+      }
+
+      function openAccountModal(mode = 'login') {
+        authModalMode = mode;
+        const modal = $('account-auth-modal');
+        if (!modal) return;
+        if ($('account-username-input')) $('account-username-input').value = '';
+        if ($('account-password-input')) $('account-password-input').value = '';
+        syncAuthModalUI();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeAccountModal() {
+        const modal = $('account-auth-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_e) {
+          // 무시
+        }
+        if (typeof window.__saveCloudState === 'function') {
+          window.__saveCloudState(serializeTrackableData(state));
+        }
+      }
+
+      function showToast(message) {
+        const box = $('toast-box');
+        if (!box) return;
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto px-3.5 py-2.5 rounded-xl bg-[#242926] text-white text-xs font-medium shadow-lg transition-opacity duration-300';
+        el.textContent = String(message || '');
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => {
+            el.remove();
+          }, 300);
+        }, 3200);
+      }
+
+      function playAlertTone() {
+        if (!state.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.26);
+        } catch (_e) {
+          // 무시
+        }
+      }
+
+      function sendBrowserNotification(title, body) {
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'granted') {
+          try {
+            new Notification(title, { body });
+          } catch (_e) {
+            // 무시
+          }
+        }
+      }
+
+      function getCategoryById(id) {
+        return state.categories.find((c) => c.id === id) || state.categories[0] || null;
+      }
+
+      function ensureDaySlots(dateKey) {
+        if (!state.days[dateKey]) {
+          state.days[dateKey] = createEmptyDaySlots();
+        }
+        return state.days[dateKey];
+      }
+
+      function findNextTargetSlot(slots) {
+        const emptyIdx = slots.findIndex((v) => v === null);
+        return emptyIdx !== -1 ? emptyIdx : 0;
+      }
+
+      function appendOrExtendCalendarBlock(dateKey, categoryId, startMin, durationMin, memoTitle) {
+        const cat = getCategoryById(categoryId);
+        const title = (memoTitle && memoTitle.trim()) || (cat ? cat.name : 'timer session');
+        const safeStart = Math.max(0, Math.min(24 * 60 - 1, Math.round(startMin)));
+        const safeDur = Math.max(1, Math.min(24 * 60 - safeStart, Math.round(durationMin)));
+
+        state.calendarBlocks.push({
+          id: `blk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          date: dateKey,
+          categoryId,
+          title,
+          startMin: safeStart,
+          durationMin: safeDur
+        });
+      }
+
+      function commitOneBlockToGrid(categoryId) {
+        const slots = ensureDaySlots(state.activeDate);
+        const idx = findNextTargetSlot(slots);
+        slots[idx] = categoryId;
+        state.timerPersisted.sessionFilledBlocks += 1;
+
+        if (!state.weeklySeries[categoryId]) {
+          state.weeklySeries[categoryId] = new Array(WEEK_LABELS.length).fill(0);
+        }
+        const lastIdx = state.weeklySeries[categoryId].length - 1;
+        state.weeklySeries[categoryId][lastIdx] = Number((safeNum(state.weeklySeries[categoryId][lastIdx], 0) + 0.25).toFixed(2));
+      }
+
+      function syncTimestampTimer(nowMs = Date.now()) {
+        const tp = state.timerPersisted;
+        if (!tp.running) {
+          lastObservedNowMs = nowMs;
+          return 0;
+        }
+
+        const prevAnchor = typeof tp.startedAtMs === 'number' ? tp.startedAtMs : lastObservedNowMs;
+        const realElapsedMs = Math.max(0, nowMs - prevAnchor);
+        const speed = Math.max(1, safeNum(tp.speedMultiplier, 1));
+        const effectiveDeltaMs = realElapsedMs * speed;
+
+        tp.startedAtMs = nowMs;
+        lastObservedNowMs = nowMs;
+        tp.accumulatedActiveMs += effectiveDeltaMs;
+        tp.currentSlotAccumMs += effectiveDeltaMs;
+
+        const slotMs = SECONDS_PER_SLOT * 1000;
+        let committed = 0;
+        while (tp.currentSlotAccumMs >= slotMs) {
+          tp.currentSlotAccumMs -= slotMs;
+          commitOneBlockToGrid(state.activeCategoryId);
+          committed++;
+        }
+
+        if (committed > 0) {
+          const cat = getCategoryById(state.activeCategoryId);
+          playAlertTone();
+          sendBrowserNotification('Time Tracker', `'${cat?.name || state.activeCategoryId}' 15분 블록 ${committed}칸 자동 채움`);
+          showToast(`'${cat?.name || state.activeCategoryId}' 15분 블록 ${committed}칸 자동 채움`);
+        }
+
+        persist();
+        return committed;
+      }
+
+      function getLiveElapsedSeconds() {
+        const tp = state.timerPersisted;
+        if (tp.running && typeof tp.startedAtMs === 'number') {
+          const extra = Math.max(0, Date.now() - tp.startedAtMs) * Math.max(1, safeNum(tp.speedMultiplier, 1));
+          return Math.floor((tp.accumulatedActiveMs + extra) / 1000);
+        }
+        return Math.floor(tp.accumulatedActiveMs / 1000);
+      }
+
+      function getCategorySecondsForDate(dateKey, categoryId) {
+        const blocks = (state.calendarBlocks || []).filter(
+          (b) => b.date === dateKey && b.categoryId === categoryId
+        );
+        let blockSec = 0;
+        if (blocks.length > 0) {
+          blockSec = blocks.reduce((acc, b) => acc + Math.max(1, safeNum(b.durationMin, 0)) * 60, 0);
+        } else {
+          const slots = ensureDaySlots(dateKey);
+          let blockCount = 0;
+          for (let i = 0; i < TOTAL_SLOTS; i++) {
+            if (slots[i] === categoryId) blockCount++;
+          }
+          blockSec = blockCount * SECONDS_PER_SLOT;
+        }
+
+        const extraSec = safeNum(state.extraSecondsByDateCategory?.[dateKey]?.[categoryId], 0);
+        let liveSec = 0;
+        const tp = state.timerPersisted;
+        if (dateKey === state.activeDate && (tp.running || tp.paused) && state.activeCategoryId === categoryId) {
+          liveSec = getLiveElapsedSeconds();
+        }
+        return blockSec + extraSec + liveSec;
+      }
+
+      function renderQuickCategoryChips() {
+        const container = $('quick-category-chips');
+        if (!container) return;
+        container.innerHTML = '';
+
+        state.categories.forEach((cat) => {
+          const isActive = state.activeCategoryId === cat.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'clean-pill px-3 py-1 text-xs flex items-center gap-1.5 cursor-pointer';
+          btn.style.backgroundColor = isActive ? hexToSoftTint(cat.color, 0.78) : '#ffffff';
+          btn.style.borderColor = isActive ? '#242926' : '#d8dcd6';
+          btn.style.fontWeight = isActive ? '600' : '500';
+
+          btn.innerHTML = `
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${cat.color};"></span>
+            <span class="text-[#242926]">${cat.name}</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            state.activeCategoryId = cat.id;
+            persist();
+            renderAll();
+          });
+
+          container.appendChild(btn);
+        });
+      }
+
+      function renderGoalRingWidget() {
+        const selectEl = $('goal-category-select');
+        const svg = $('goal-ring-svg');
+        const pctEl = $('goal-ring-pct');
+        const nameEl = $('goal-ring-category-name');
+        const ratioEl = $('goal-ring-hours-ratio');
+        const hintEl = $('goal-ring-mode-hint');
+        if (!svg) return;
+
+        if (selectEl) {
+          selectEl.innerHTML = '';
+          state.categories.forEach((cat) => {
+            const opt = document.createElement('option');
+            opt.value = cat.id;
+            opt.textContent = cat.name;
+            if (cat.id === state.goalCategoryId) opt.selected = true;
+            selectEl.appendChild(opt);
+          });
+        }
+
+        const cat = getCategoryById(state.goalCategoryId) || state.categories[0];
+        if (!cat) return;
+
+        const dailyHours = Number((getCategorySecondsForDate(state.activeDate, cat.id) / 3600).toFixed(1));
+        const weekDates = getWeekDates(state.activeDate);
+        const weekBlocksHours = weekDates.reduce((acc, dKey) => acc + (getCategorySecondsForDate(dKey, cat.id) / 3600), 0);
+        const arr = state.weeklySeries[cat.id] || [];
+        const latestSeriesHours = arr.length > 0 ? safeNum(arr[arr.length - 1], 0) : 0;
+        const weeklyHours = Number(Math.max(weekBlocksHours, latestSeriesHours, dailyHours).toFixed(1));
+
+        const isWeekly = state.granularity === 'weekly';
+        const activeHours = isWeekly ? weeklyHours : dailyHours;
+        const ringScaleMax = Math.max(isWeekly ? 24 : 8, activeHours * 1.25);
+        const clampedRatio = Math.min(1, Math.max(0, activeHours / ringScaleMax));
+
+        const r = 52;
+        const circ = 2 * Math.PI * r;
+        const dash = clampedRatio * circ;
+
+        svg.innerHTML = `
+          <circle cx="70" cy="70" r="${r}" fill="none" stroke="#eceee9" stroke-width="14" />
+          <circle
+            cx="70"
+            cy="70"
+            r="${r}"
+            fill="none"
+            stroke="${cat.color}"
+            stroke-width="14"
+            stroke-linecap="round"
+            stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}"
+          />
+        `;
+
+        if (pctEl) pctEl.textContent = `${activeHours.toFixed(1)}h`;
+        if (nameEl) nameEl.textContent = cat.name;
+        if (ratioEl) ratioEl.textContent = `Daily ${dailyHours.toFixed(1)}h · Weekly ${weeklyHours.toFixed(1)}h`;
+        if (hintEl) hintEl.textContent = isWeekly ? 'Weekly 기준' : 'Daily 기준';
+      }
+
+      function renderGoogleCalendarGrid() {
+        const wrapper = $('gcal-grid-wrapper');
+        const rangeTitle = $('calendar-range-title');
+        const weekBtn = $('cal-view-week-btn');
+        const dayBtn = $('cal-view-day-btn');
+        if (!wrapper) return;
+
+        const isWeek = state.calendarView === 'week';
+        if (weekBtn) {
+          weekBtn.className = isWeek
+            ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'px-3 py-1 rounded-lg text-xs font-medium text-[#68706a] hover:text-[#242926] cursor-pointer';
+        }
+        if (dayBtn) {
+          dayBtn.className = !isWeek
+            ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'px-3 py-1 rounded-lg text-xs font-medium text-[#68706a] hover:text-[#242926] cursor-pointer';
+        }
+
+        const dates = isWeek ? getWeekDates(state.activeDate) : [state.activeDate];
+        const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+        const todayKey = getTodayKey();
+
+        if (rangeTitle) {
+          rangeTitle.textContent = isWeek
+            ? `${dates[0].replace(/-/g, '.')} – ${dates[dates.length - 1].replace(/-/g, '.')}`
+            : state.activeDate.replace(/-/g, '.');
+        }
+
+        const hourHeight = 44;
+        const totalHeight = HOURS * hourHeight;
+        const colTemplate = `56px repeat(${dates.length}, minmax(105px, 1fr))`;
+
+        let headerCells = `<div class="p-2 text-[11px] font-medium text-[#8b928c] border-b border-r border-[#ecefe9] bg-[#fafbf9] flex items-end justify-center">GMT</div>`;
+        dates.forEach((dKey) => {
+          const parts = dKey.split('-').map(Number);
+          const dt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+          const dLabel = dayNames[dt.getDay()];
+          const dayNum = dt.getDate();
+          const isToday = dKey === todayKey;
+          const isSelected = dKey === state.activeDate;
+
+          headerCells += `
+            <button type="button" data-select-date="${dKey}" class="gcal-day-header py-2 px-2 border-b border-r border-[#ecefe9] ${isSelected ? 'bg-[#f4f7f3]' : 'bg-[#fafbf9]'} flex flex-col items-center justify-center cursor-pointer">
+              <span class="text-[10px] font-semibold tracking-wider ${isToday ? 'text-[#242926]' : 'text-[#8b928c]'}">${dLabel}</span>
+              <span class="mt-0.5 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold tabular-nums ${isToday ? 'bg-[#242926] text-white' : 'text-[#242926]'}">${dayNum}</span>
+            </button>
+          `;
+        });
+
+        let timeAxisHtml = `<div class="border-r border-[#ecefe9] bg-[#fcfdfb] relative" style="height:${totalHeight}px;">`;
+        for (let h = 0; h < HOURS; h++) {
+          const topPx = h * hourHeight;
+          timeAxisHtml += `
+            <div style="top:${topPx}px; height:${hourHeight}px;" class="absolute left-0 right-0 pr-2 text-right text-[10px] font-medium text-[#8b928c] tabular-nums select-none -translate-y-1.5">
+              ${h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}
+            </div>
+          `;
+        }
+        timeAxisHtml += `</div>`;
+
+        const now = new Date();
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        const nowTopPx = (nowMinutes / 60) * hourHeight;
+
+        let dayColsHtml = '';
+        dates.forEach((dKey) => {
+          const dayBlocks = (state.calendarBlocks || []).filter((b) => b.date === dKey);
+          let slotsBgHtml = '';
+          for (let h = 0; h < HOURS; h++) {
+            const topPx = h * hourHeight;
+            slotsBgHtml += `
+              <div
+                style="top:${topPx}px; height:${hourHeight}px;"
+                class="gcal-slot-btn absolute left-0 right-0 w-full pointer-events-none"
+              ></div>
+            `;
+          }
+
+          const tp = state.timerPersisted;
+          const renderItems = dayBlocks.map((b) => ({
+            ...b,
+            isLive: false,
+            _endMin: b.startMin + Math.max(1, b.durationMin)
+          }));
+
+          if (dKey === state.activeDate && tp.running && typeof tp.sessionStartClockMs === 'number') {
+            const startDt = new Date(tp.sessionStartClockMs);
+            const startMin = startDt.getHours() * 60 + startDt.getMinutes();
+            const endDt = new Date();
+            const endMin = Math.max(startMin + 1, endDt.getHours() * 60 + endDt.getMinutes());
+            renderItems.push({
+              id: '__live_session__',
+              date: dKey,
+              categoryId: state.activeCategoryId,
+              title: tp.memo && tp.memo.trim() ? tp.memo.trim() : '',
+              startMin,
+              durationMin: endMin - startMin,
+              _endMin: endMin,
+              isLive: true
+            });
+          }
+
+          renderItems.sort((a, b) => (a.startMin - b.startMin) || (b._endMin - a._endMin));
+          const clusters = [];
+          renderItems.forEach((item) => {
+            const lastCluster = clusters[clusters.length - 1];
+            if (!lastCluster || item.startMin >= lastCluster.maxEnd) {
+              clusters.push({ items: [item], maxEnd: item._endMin });
+            } else {
+              lastCluster.items.push(item);
+              if (item._endMin > lastCluster.maxEnd) lastCluster.maxEnd = item._endMin;
+            }
+          });
+
+          const laidOutItems = [];
+          clusters.forEach((cluster) => {
+            const laneEnds = [];
+            cluster.items.forEach((item) => {
+              let laneIdx = laneEnds.findIndex((endMin) => endMin <= item.startMin);
+              if (laneIdx === -1) {
+                laneIdx = laneEnds.length;
+                laneEnds.push(item._endMin);
+              } else {
+                laneEnds[laneIdx] = item._endMin;
+              }
+              item._lane = laneIdx;
+            });
+            const totalLanes = Math.max(1, laneEnds.length);
+            cluster.items.forEach((item) => {
+              item._totalLanes = totalLanes;
+              laidOutItems.push(item);
+            });
+          });
+
+          let blocksOverlayHtml = '';
+          laidOutItems.forEach((b) => {
+            const cat = getCategoryById(b.categoryId) || { name: 'focus', color: '#7ea6e0' };
+            const topPx = (b.startMin / 60) * hourHeight + 1;
+            const heightPx = Math.max(18, (b.durationMin / 60) * hourHeight - 2);
+            const rangeStr = formatMinutesRange(b.startMin, b.durationMin);
+            const widthPct = 100 / b._totalLanes;
+            const leftPct = b._lane * widthPct;
+            const posStyle = `top:${topPx.toFixed(1)}px; height:${heightPx.toFixed(1)}px; left:calc(${leftPct.toFixed(2)}% + 2px); width:calc(${widthPct.toFixed(2)}% - 4px);`;
+
+            if (b.isLive) {
+              const liveMemo = b.title ? ` · ${b.title}` : '';
+              blocksOverlayHtml += `
+                <div
+                  style="${posStyle} background-color:${hexToSoftTint(cat.color, 0.55)}; border-left-color:${cat.color};"
+                  class="gcal-event-block live-filling-bar absolute px-2 py-1 text-left flex flex-col justify-between pointer-events-none"
+                >
+                  <div class="text-[11px] font-semibold text-[#242926] leading-tight truncate">● ${cat.name}${liveMemo}</div>
+                  ${heightPx >= 30 ? `<div class="text-[10px] text-[#4c544e] tabular-nums truncate">${rangeStr}</div>` : ''}
+                </div>
+              `;
+            } else {
+              const displayTitle = b.title && b.title.trim() && b.title.trim() !== cat.name
+                ? `${cat.name} · ${b.title.trim()}`
+                : cat.name;
+              blocksOverlayHtml += `
+                <div
+                  data-block-id="${b.id}"
+                  style="${posStyle} background-color:${hexToSoftTint(cat.color, 0.72)}; border-left-color:${cat.color};"
+                  class="gcal-event-block absolute px-2 py-1 text-left flex flex-col justify-between select-none cursor-pointer"
+                  title="${displayTitle} (${rangeStr}) · 클릭하여 수정/삭제"
+                >
+                  <div class="text-[11px] font-semibold text-[#242926] leading-tight truncate">${displayTitle}</div>
+                  ${heightPx >= 30 ? `<div class="text-[10px] text-[#4c544e] tabular-nums truncate">${rangeStr}</div>` : ''}
+                </div>
+              `;
+            }
+          });
+
+          const nowLineHtml = dKey === todayKey
+            ? `<div style="top:${nowTopPx.toFixed(1)}px;" class="pointer-events-none absolute left-0 right-0 z-20 flex items-center"><span class="w-2 h-2 rounded-full bg-[#dc4c3e] -ml-1"></span><span class="flex-1 h-[1.5px] bg-[#dc4c3e]"></span></div>`
+            : '';
+
+          dayColsHtml += `
+            <div class="relative bg-white" style="height:${totalHeight}px;">
+              ${slotsBgHtml}
+              ${blocksOverlayHtml}
+              ${nowLineHtml}
+            </div>
+          `;
+        });
+
+        wrapper.innerHTML = `
+          <div style="display:grid; grid-template-columns:${colTemplate};">${headerCells}</div>
+          <div style="display:grid; grid-template-columns:${colTemplate};">${timeAxisHtml}${dayColsHtml}</div>
+        `;
+
+        wrapper.querySelectorAll('.gcal-day-header').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const dKey = btn.dataset.selectDate;
+            if (!dKey) return;
+            state.activeDate = dKey;
+            ensureDaySlots(dKey);
+            persist();
+            renderAll();
+          });
+        });
+
+        wrapper.querySelectorAll('.gcal-event-block[data-block-id]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const blockId = el.dataset.blockId;
+            if (!blockId) return;
+            const found = (state.calendarBlocks || []).find((b) => b.id === blockId);
+            if (!found) return;
+            openBlockModal(found);
+          });
+        });
+      }
+
+      function renderAnalysisFilterPills() {
+        const container = $('analysis-filter-pills');
+        if (!container) return;
+        container.innerHTML = '';
+
+        state.categories.forEach((cat) => {
+          const isCompared = state.comparedCategoryIds.includes(cat.id);
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = 'clean-pill px-3 py-1 text-xs flex items-center gap-1.5 cursor-pointer';
+          pill.style.backgroundColor = isCompared ? hexToSoftTint(cat.color, 0.72) : '#ffffff';
+          pill.style.borderColor = isCompared ? '#242926' : '#d8dcd6';
+          pill.style.fontWeight = isCompared ? '600' : '500';
+
+          pill.innerHTML = `
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${cat.color};"></span>
+            <span class="text-[#242926]">${cat.name}</span>
+          `;
+
+          pill.addEventListener('click', () => {
+            const exists = state.comparedCategoryIds.includes(cat.id);
+            if (exists) {
+              if (state.comparedCategoryIds.length > 1) {
+                state.comparedCategoryIds = state.comparedCategoryIds.filter((id) => id !== cat.id);
+              } else {
+                showToast('최소 1개 이상의 카테고리를 선택해야 합니다.');
+              }
+            } else {
+              state.comparedCategoryIds.push(cat.id);
+            }
+            state.activeCategoryId = cat.id;
+            persist();
+            renderAll();
+          });
+
+          container.appendChild(pill);
+        });
+      }
+
+      function buildSmoothPath(points) {
+        if (!points.length) return '';
+        if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+        let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+        for (let i = 0; i < points.length - 1; i++) {
+          const p0 = points[i === 0 ? i : i - 1];
+          const p1 = points[i];
+          const p2 = points[i + 1];
+          const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+          const cp1x = p1.x + (p2.x - p0.x) / 6;
+          const cp1y = p1.y + (p2.y - p0.y) / 6;
+          const cp2x = p2.x - (p3.x - p1.x) / 6;
+          const cp2y = p2.y - (p3.y - p1.y) / 6;
+          d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+        }
+        return d;
+      }
+
+      function renderAnalysisGraph() {
+        const svg = $('analysis-line-svg');
+        const weeklyBtn = $('granularity-weekly-btn');
+        const dailyBtn = $('granularity-daily-btn');
+        if (!svg) return;
+
+        const isWeekly = state.granularity === 'weekly';
+        if (weeklyBtn) {
+          weeklyBtn.className = isWeekly
+            ? 'px-3.5 py-1 rounded-lg text-xs font-semibold bg-[#f7d768] text-[#242926] cursor-pointer transition-colors'
+            : 'px-3.5 py-1 rounded-lg text-xs font-medium text-[#68706a] hover:text-[#242926] cursor-pointer transition-colors';
+        }
+        if (dailyBtn) {
+          dailyBtn.className = !isWeekly
+            ? 'px-3.5 py-1 rounded-lg text-xs font-semibold bg-[#f7d768] text-[#242926] cursor-pointer transition-colors'
+            : 'px-3.5 py-1 rounded-lg text-xs font-medium text-[#68706a] hover:text-[#242926] cursor-pointer transition-colors';
+        }
+
+        const activeCats = state.comparedCategoryIds
+          .map((id) => getCategoryById(id))
+          .filter(Boolean);
+
+        const xLabels = isWeekly
+          ? WEEK_LABELS
+          : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+        const seriesByCat = activeCats.map((cat) => {
+          if (isWeekly) {
+            const arr = state.weeklySeries[cat.id] || new Array(xLabels.length).fill(0);
+            return { cat, values: arr.slice(0, xLabels.length) };
+          }
+          const vals = [];
+          for (let d = -6; d <= 0; d++) {
+            const dk = shiftDateKey(state.activeDate, d);
+            const sec = getCategorySecondsForDate(dk, cat.id);
+            vals.push(Number((sec / 3600).toFixed(2)));
+          }
+          return { cat, values: vals };
+        });
+
+        let maxVal = 0;
+        seriesByCat.forEach((s) => {
+          s.values.forEach((v) => {
+            if (v > maxVal) maxVal = v;
+          });
+        });
+        const yMax = maxVal <= 10 ? 10 : Math.ceil(maxVal / 10) * 10;
+
+        const width = 860;
+        const height = 280;
+        const padLeft = 56;
+        const padRight = 24;
+        const padTop = 20;
+        const padBottom = 38;
+        const plotW = width - padLeft - padRight;
+        const plotH = height - padTop - padBottom;
+
+        let markup = '';
+        const yTicks = 4;
+        for (let t = 0; t <= yTicks; t++) {
+          const ratio = t / yTicks;
+          const y = padTop + plotH * (1 - ratio);
+          const valLabel = `${Number((yMax * ratio).toFixed(1))}h`;
+          markup += `
+            <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="#e6e9e4" stroke-width="1" />
+            <text x="${padLeft - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#8b928c">${valLabel}</text>
+          `;
+        }
+
+        xLabels.forEach((lbl, idx) => {
+          const x = xLabels.length > 1
+            ? padLeft + (idx / (xLabels.length - 1)) * plotW
+            : padLeft + plotW / 2;
+          markup += `
+            <text x="${x.toFixed(1)}" y="${height - 12}" text-anchor="middle" font-size="11" fill="#7c847e">${lbl}</text>
+          `;
+        });
+
+        const nodeElements = [];
+        seriesByCat.forEach(({ cat, values }) => {
+          const pts = values.map((v, idx) => {
+            const x = values.length > 1
+              ? padLeft + (idx / (values.length - 1)) * plotW
+              : padLeft + plotW / 2;
+            const clampedRatio = Math.min(1, Math.max(0, v / yMax));
+            const y = padTop + plotH * (1 - clampedRatio);
+            return { x, y, val: v, label: xLabels[idx] };
+          });
+
+          const linePath = buildSmoothPath(pts);
+          if (pts.length > 1) {
+            const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+            markup += `<path d="${areaPath}" fill="${cat.color}" fill-opacity="0.14" stroke="none" />`;
+          }
+
+          markup += `
+            <path d="${linePath}" fill="none" stroke="${cat.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          `;
+
+          pts.forEach((pt) => {
+            nodeElements.push({ cat, pt });
+          });
+        });
+
+        svg.innerHTML = markup;
+
+        nodeElements.forEach(({ cat, pt }) => {
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', pt.x.toFixed(1));
+          circle.setAttribute('cy', pt.y.toFixed(1));
+          circle.setAttribute('r', '4.5');
+          circle.setAttribute('fill', cat.color);
+          circle.setAttribute('stroke', '#242926');
+          circle.setAttribute('stroke-width', '1.4');
+          circle.style.cursor = 'pointer';
+
+          const handleSelectPoint = () => {
+            const readout = $('analysis-chart-readout');
+            if (readout) {
+              readout.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle" style="background:${cat.color}"></span><strong>${cat.name}</strong> · ${pt.label} : <strong>${pt.val}h</strong>`;
+            }
+          };
+
+          circle.addEventListener('mouseenter', handleSelectPoint);
+          circle.addEventListener('click', handleSelectPoint);
+          svg.appendChild(circle);
+        });
+      }
+
+      function renderDonutAndBreakdown() {
+        const svg = $('donut-chart-svg');
+        const listEl = $('tag-breakdown-list');
+        const totalEl = $('total-focused-hours');
+        const dateLabelEl = $('header-date-range');
+        if (!svg || !listEl) return;
+
+        const today = getTodayKey();
+        const isToday = state.activeDate === today;
+        if (dateLabelEl) {
+          dateLabelEl.textContent = `${state.activeDate.replace(/-/g, '.')} (${isToday ? '오늘' : '기록'})`;
+        }
+
+        const rows = state.categories.map((cat) => {
+          const sec = getCategorySecondsForDate(state.activeDate, cat.id);
+          return { cat, sec, hours: sec / 3600 };
+        });
+
+        const totalSec = rows.reduce((acc, r) => acc + r.sec, 0);
+        if (totalEl) totalEl.textContent = (totalSec / 3600).toFixed(1);
+
+        const r = 72;
+        const circ = 2 * Math.PI * r;
+        const activeRows = rows.filter((item) => item.sec > 0).sort((a, b) => b.sec - a.sec);
+
+        if (totalSec <= 0 || activeRows.length === 0) {
+          svg.innerHTML = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="#eceee9" stroke-width="28" />`;
+        } else {
+          let offset = 0;
+          let html = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="#f2f4f0" stroke-width="28" />`;
+          activeRows.forEach((item) => {
+            const share = item.sec / totalSec;
+            const dash = share * circ;
+            html += `
+              <circle
+                cx="100"
+                cy="100"
+                r="${r}"
+                fill="none"
+                stroke="${item.cat.color}"
+                stroke-width="28"
+                stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}"
+                stroke-dashoffset="${(-offset).toFixed(2)}"
+              />
+            `;
+            offset += dash;
+          });
+          svg.innerHTML = html;
+        }
+
+        listEl.innerHTML = '';
+        [...rows].sort((a, b) => b.sec - a.sec).forEach(({ cat, sec, hours }) => {
+          const pct = totalSec > 0 ? Math.round((sec / totalSec) * 100) : 0;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left hover:bg-[#f3f5f2] transition-colors cursor-pointer';
+          btn.innerHTML = `
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cat.color}"></span>
+              <span class="text-xs font-medium text-[#242926] truncate">${cat.name}</span>
+            </span>
+            <span class="flex items-center gap-3 shrink-0 ml-2 tabular-nums text-xs">
+              <span class="text-[#7c847e] w-8 text-right">${pct}%</span>
+              <span class="font-semibold text-[#242926] w-12 text-right">${hours.toFixed(1)}h</span>
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            state.activeCategoryId = cat.id;
+            persist();
+            renderAll();
+          });
+          listEl.appendChild(btn);
+        });
+      }
+
+      function updateTimerUI() {
+        const tp = state.timerPersisted;
+        const cat = getCategoryById(state.activeCategoryId) || { name: 'work', color: '#e38bc4' };
+        const elapsedSec = getLiveElapsedSeconds();
+
+        if ($('timer-active-dot')) $('timer-active-dot').style.backgroundColor = cat.color;
+        if ($('timer-active-tag-label')) $('timer-active-tag-label').textContent = cat.name;
+        if ($('live-timer-clock')) $('live-timer-clock').textContent = formatHMS(elapsedSec);
+        if ($('timer-sound-toggle')) $('timer-sound-toggle').checked = Boolean(state.soundEnabled);
+
+        const memoInput = $('timer-memo-input');
+        if (memoInput && document.activeElement !== memoInput && memoInput.value !== tp.memo) {
+          memoInput.value = tp.memo || '';
+        }
+
+        const startBtn = $('timer-start-btn');
+        const finishBtn = $('timer-finish-btn');
+        const badge = $('timer-live-badge');
+
+        if (tp.running) {
+          if (startBtn) {
+            startBtn.disabled = true;
+            startBtn.className = 'clean-pill px-4 py-2 text-xs font-semibold bg-[#242926] text-white opacity-40 cursor-not-allowed';
+          }
+          if (finishBtn) {
+            finishBtn.disabled = false;
+            finishBtn.className = 'clean-pill px-3.5 py-2 text-xs font-semibold bg-[#e8f5ec] text-[#1f5c34] cursor-pointer';
+          }
+          if (badge) {
+            badge.textContent = '실행 중 · 화면 꺼짐 유지';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#e8f5ec] text-[#1f5c34]';
+          }
+        } else {
+          if (startBtn) {
+            startBtn.disabled = false;
+            startBtn.className = 'clean-pill px-4 py-2 text-xs font-semibold bg-[#242926] text-white cursor-pointer';
+          }
+          if (finishBtn) {
+            finishBtn.disabled = true;
+            finishBtn.className = 'clean-pill px-3.5 py-2 text-xs font-semibold bg-[#e8f5ec] text-[#1f5c34] opacity-40 cursor-not-allowed';
+          }
+          if (badge) {
+            badge.textContent = '대기 중';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#f2f4f1] text-[#68706a]';
+          }
+        }
+
+        const widgetPanel = $('widget-view-panel');
+        const mainShell = $('main-dashboard-shell');
+        if (widgetPanel && mainShell) {
+          if (state.widgetMode) {
+            widgetPanel.classList.remove('hidden');
+            mainShell.classList.add('hidden');
+          } else {
+            widgetPanel.classList.add('hidden');
+            mainShell.classList.remove('hidden');
+          }
+        }
+        if ($('widget-cat-dot')) $('widget-cat-dot').style.backgroundColor = cat.color;
+        if ($('widget-cat-name')) $('widget-cat-name').textContent = cat.name;
+        if ($('widget-clock')) $('widget-clock').textContent = formatHMS(elapsedSec);
+        if ($('widget-toggle-btn')) {
+          $('widget-toggle-btn').textContent = tp.running ? 'Clock Out (저장)' : 'Clock In (시작)';
+          $('widget-toggle-btn').className = tp.running
+            ? 'clean-pill px-4 py-2 text-xs font-semibold bg-[#242926] text-white cursor-pointer'
+            : 'clean-pill px-4 py-2 text-xs font-semibold bg-[#e8f5ec] text-[#1f5c34] cursor-pointer';
+        }
+        if ($('widget-today-hours')) {
+          const todaySec = state.categories.reduce((acc, c) => acc + getCategorySecondsForDate(getTodayKey(), c.id), 0);
+          $('widget-today-hours').textContent = `${(todaySec / 3600).toFixed(1)}h`;
+        }
+      }
+
+      function ensureTimerLoop() {
+        if (timerTickId !== null) return;
+        timerTickId = setInterval(() => {
+          const committed = syncTimestampTimer(Date.now());
+          updateTimerUI();
+          if (committed > 0) {
+            renderAll();
+          }
+        }, 500);
+      }
+
+      function startTimer() {
+        const tp = state.timerPersisted;
+        if (tp.running) return;
+
+        if ('Notification' in window && Notification.permission === 'default') {
+          try {
+            Notification.requestPermission();
+          } catch (_e) {
+            // 무시
+          }
+        }
+
+        const now = Date.now();
+        tp.running = true;
+        tp.paused = false;
+        tp.startedAtMs = now;
+        if (typeof tp.sessionStartClockMs !== 'number') {
+          tp.sessionStartClockMs = now;
+        }
+        lastObservedNowMs = now;
+        persist();
+        ensureTimerLoop();
+        updateTimerUI();
+        renderGoogleCalendarGrid();
+        showToast('Clock In 완료 · 캘린더에 실시간 기록됩니다.');
+      }
+
+      function finishAndSaveSession() {
+        syncTimestampTimer(Date.now());
+        const tp = state.timerPersisted;
+        const hadActivity = tp.accumulatedActiveMs > 0 || tp.sessionFilledBlocks > 0 || typeof tp.sessionStartClockMs === 'number';
+
+        if (typeof tp.sessionStartClockMs === 'number') {
+          const startDt = new Date(tp.sessionStartClockMs);
+          const endDt = new Date();
+          const startMin = Math.max(0, Math.min(24 * 60 - 1, startDt.getHours() * 60 + startDt.getMinutes()));
+          const endMin = Math.max(startMin + 1, Math.min(24 * 60, endDt.getHours() * 60 + endDt.getMinutes()));
+          const durationMin = endMin - startMin;
+          appendOrExtendCalendarBlock(state.activeDate, state.activeCategoryId, startMin, durationMin, tp.memo || '');
+          syncDaySlotsFromCalendarBlocks(state.activeDate);
+        }
+
+        tp.running = false;
+        tp.paused = false;
+        tp.startedAtMs = null;
+        tp.sessionStartClockMs = null;
+        tp.accumulatedActiveMs = 0;
+        tp.currentSlotAccumMs = 0;
+        tp.sessionFilledBlocks = 0;
+
+        persist();
+        renderAll();
+        if (hadActivity) {
+          showToast('Clock Out 완료 · 캘린더에 로그가 저장되었습니다.');
+        }
+      }
+
+      function updateBlockModalDurationReadout() {
+        const startInput = $('block-start-time');
+        const endInput = $('block-end-time');
+        const valueEl = $('block-duration-value');
+        if (!startInput || !endInput || !valueEl) return;
+
+        const startMin = timeInputValueToMinutes(startInput.value, 0);
+        const endMin = timeInputValueToMinutes(endInput.value, 0);
+        if (endMin <= startMin) {
+          valueEl.textContent = '끝난 시간은 시작 시간보다 뒤여야 합니다';
+          valueEl.className = 'text-[#8f3d3d] font-semibold';
+        } else {
+          valueEl.textContent = formatDurationKo(endMin - startMin);
+          valueEl.className = 'text-[#242926] tabular-nums font-bold';
+        }
+      }
+
+      function openBlockModal(data) {
+        const modal = $('block-editor-modal');
+        if (!modal) return;
+
+        editingBlockId = data.id || null;
+        if ($('block-modal-title')) {
+          $('block-modal-title').textContent = editingBlockId ? '타임블록 수정' : '타임블록 추가';
+        }
+        if ($('block-title-input')) $('block-title-input').value = data.title || '';
+        if ($('block-date-input')) $('block-date-input').value = data.date || state.activeDate;
+
+        const catSel = $('block-category-select');
+        if (catSel) {
+          catSel.innerHTML = '';
+          state.categories.forEach((c) => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.name;
+            if (c.id === (data.categoryId || state.activeCategoryId)) opt.selected = true;
+            catSel.appendChild(opt);
+          });
+        }
+
+        const startMin = Math.max(0, Math.min(24 * 60 - 2, Math.round(safeNum(data.startMin, 540))));
+        const endMin = Math.max(startMin + 1, Math.min(24 * 60 - 1, startMin + Math.round(safeNum(data.durationMin, 60))));
+
+        const startInput = $('block-start-time');
+        const endInput = $('block-end-time');
+        if (startInput) startInput.value = minutesToTimeInputValue(startMin);
+        if (endInput) endInput.value = minutesToTimeInputValue(endMin);
+
+        updateBlockModalDurationReadout();
+
+        const delBtn = $('delete-block-btn');
+        if (delBtn) {
+          if (editingBlockId) delBtn.classList.remove('hidden');
+          else delBtn.classList.add('hidden');
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeBlockModal() {
+        const modal = $('block-editor-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        editingBlockId = null;
+      }
+
+      function renderCategoryEditorList() {
+        const list = $('category-editor-list');
+        if (!list) return;
+        list.innerHTML = '';
+
+        state.categories.forEach((cat) => {
+          const row = document.createElement('div');
+          row.className = 'rounded-2xl border border-[#e3e6e1] bg-white p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center';
+
+          row.innerHTML = `
+            <div class="sm:col-span-4">
+              <label class="block text-[10px] text-[#7c847e] mb-0.5">카테고리 이름</label>
+              <input type="text" data-cat-id="${cat.id}" class="cat-name-input w-full px-2.5 py-1.5 rounded-xl border border-[#d8dcd6] text-xs font-medium text-[#242926] focus:outline-none focus:border-[#242926]" value="${cat.name}" />
+            </div>
+
+            <div class="sm:col-span-4">
+              <label class="block text-[10px] text-[#7c847e] mb-0.5">HEX 색상 코드</label>
+              <div class="flex items-center gap-1.5">
+                <input type="color" data-cat-id="${cat.id}" class="cat-color-picker w-8 h-8 rounded-lg border border-[#d8dcd6] cursor-pointer p-0.5 bg-white shrink-0" value="${cat.color}" />
+                <input type="text" data-cat-id="${cat.id}" maxlength="7" class="cat-hex-input w-full px-2.5 py-1.5 rounded-xl border border-[#d8dcd6] text-xs font-mono text-[#242926] focus:outline-none focus:border-[#242926]" value="${cat.color}" />
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] text-[#7c847e] mb-0.5">주간목표(h)</label>
+              <input type="number" min="0.5" max="168" step="0.5" data-cat-id="${cat.id}" class="cat-goal-input w-full px-2.5 py-1.5 rounded-xl border border-[#d8dcd6] text-xs text-[#242926] tabular-nums focus:outline-none" value="${cat.weeklyGoalH}" />
+            </div>
+
+            <div class="sm:col-span-2 flex items-end justify-end pt-2 sm:pt-4">
+              <button type="button" data-del-id="${cat.id}" class="cat-delete-btn clean-pill px-2.5 py-1 text-[11px] font-medium text-[#8f3d3d] bg-[#fdf5f5] cursor-pointer">
+                삭제
+              </button>
+            </div>
+          `;
+
+          const nameInput = row.querySelector('.cat-name-input');
+          const pickerInput = row.querySelector('.cat-color-picker');
+          const hexInput = row.querySelector('.cat-hex-input');
+          const goalInput = row.querySelector('.cat-goal-input');
+          const delBtn = row.querySelector('.cat-delete-btn');
+
+          nameInput?.addEventListener('change', (e) => {
+            const val = e.target.value.trim();
+            if (!val) return;
+            cat.name = val;
+            persist();
+            renderAll();
+          });
+
+          pickerInput?.addEventListener('input', (e) => {
+            const norm = normalizeHex(e.target.value, cat.color) || cat.color;
+            cat.color = norm;
+            if (hexInput) hexInput.value = norm;
+            persist();
+            renderAll();
+          });
+
+          hexInput?.addEventListener('input', (e) => {
+            const raw = e.target.value.trim();
+            const norm = normalizeHex(raw, null);
+            if (norm) {
+              cat.color = norm;
+              if (pickerInput) pickerInput.value = norm;
+              e.target.style.borderColor = '#d8dcd6';
+              persist();
+              renderAll();
+            } else {
+              e.target.style.borderColor = '#dc4c3e';
+            }
+          });
+
+          goalInput?.addEventListener('change', (e) => {
+            const g = Math.max(0.5, safeNum(e.target.value, cat.weeklyGoalH));
+            cat.weeklyGoalH = g;
+            e.target.value = String(g);
+            persist();
+            renderGoalRingWidget();
+          });
+
+          delBtn?.addEventListener('click', () => {
+            if (state.categories.length <= 1) {
+              showToast('최소 1개의 카테고리가 필요합니다.');
+              return;
+            }
+            state.categories = state.categories.filter((c) => c.id !== cat.id);
+            state.comparedCategoryIds = state.comparedCategoryIds.filter((id) => id !== cat.id);
+            if (!state.comparedCategoryIds.length) {
+              state.comparedCategoryIds = [state.categories[0].id];
+            }
+            if (state.activeCategoryId === cat.id) state.activeCategoryId = state.categories[0].id;
+            if (state.goalCategoryId === cat.id) state.goalCategoryId = state.categories[0].id;
+            persist();
+            renderCategoryEditorList();
+            renderAll();
+            showToast(`'${cat.name}' 카테고리가 삭제되었습니다.`);
+          });
+
+          list.appendChild(row);
+        });
+      }
+
+      function renderAll() {
+        renderQuickCategoryChips();
+        renderGoogleCalendarGrid();
+        renderAnalysisFilterPills();
+        renderAnalysisGraph();
+        renderGoalRingWidget();
+        renderDonutAndBreakdown();
+        updateTimerUI();
+        updateAccountHeaderBadge();
+      }
+
+      function bindEvents() {
+        $('prev-day-btn')?.addEventListener('click', () => {
+          const step = state.calendarView === 'week' ? -7 : -1;
+          state.activeDate = shiftDateKey(state.activeDate, step);
+          ensureDaySlots(state.activeDate);
+          persist();
+          renderAll();
+        });
+
+        $('next-day-btn')?.addEventListener('click', () => {
+          const step = state.calendarView === 'week' ? 7 : 1;
+          state.activeDate = shiftDateKey(state.activeDate, step);
+          ensureDaySlots(state.activeDate);
+          persist();
+          renderAll();
+        });
+
+        $('today-jump-btn')?.addEventListener('click', () => {
+          state.activeDate = getTodayKey();
+          ensureDaySlots(state.activeDate);
+          persist();
+          renderAll();
+        });
+
+        $('cal-view-week-btn')?.addEventListener('click', () => {
+          state.calendarView = 'week';
+          persist();
+          renderGoogleCalendarGrid();
+        });
+
+        $('cal-view-day-btn')?.addEventListener('click', () => {
+          state.calendarView = 'day';
+          persist();
+          renderGoogleCalendarGrid();
+        });
+
+        $('cal-quick-add-btn')?.addEventListener('click', () => {
+          const now = new Date();
+          const curMin = now.getHours() * 60 + now.getMinutes();
+          const defaultStart = Math.max(0, curMin - 60);
+          openBlockModal({
+            date: state.activeDate,
+            startMin: defaultStart,
+            durationMin: 60,
+            categoryId: state.activeCategoryId,
+            title: ''
+          });
+        });
+
+        $('block-start-time')?.addEventListener('input', updateBlockModalDurationReadout);
+        $('block-end-time')?.addEventListener('input', updateBlockModalDurationReadout);
+
+        $('timer-memo-input')?.addEventListener('input', (e) => {
+          state.timerPersisted.memo = e.target.value;
+          persist();
+          if (state.timerPersisted.running) renderGoogleCalendarGrid();
+        });
+
+        $('timer-sound-toggle')?.addEventListener('change', (e) => {
+          state.soundEnabled = Boolean(e.target.checked);
+          persist();
+        });
+
+        $('timer-start-btn')?.addEventListener('click', startTimer);
+        $('timer-finish-btn')?.addEventListener('click', finishAndSaveSession);
+
+        $('open-widget-mode-btn')?.addEventListener('click', () => {
+          state.widgetMode = true;
+          persist();
+          updateTimerUI();
+        });
+        $('exit-widget-mode-btn')?.addEventListener('click', () => {
+          state.widgetMode = false;
+          persist();
+          renderAll();
+        });
+        $('widget-toggle-btn')?.addEventListener('click', () => {
+          const tp = state.timerPersisted;
+          if (tp.running) finishAndSaveSession();
+          else startTimer();
+        });
+
+        $('granularity-weekly-btn')?.addEventListener('click', () => {
+          state.granularity = 'weekly';
+          persist();
+          renderAnalysisGraph();
+          renderGoalRingWidget();
+        });
+
+        $('granularity-daily-btn')?.addEventListener('click', () => {
+          state.granularity = 'daily';
+          persist();
+          renderAnalysisGraph();
+          renderGoalRingWidget();
+        });
+
+        $('goal-category-select')?.addEventListener('change', (e) => {
+          state.goalCategoryId = e.target.value;
+          persist();
+          renderGoalRingWidget();
+        });
+
+        $('close-block-modal-btn')?.addEventListener('click', closeBlockModal);
+        $('cancel-block-btn')?.addEventListener('click', closeBlockModal);
+
+        $('delete-block-btn')?.addEventListener('click', () => {
+          if (!editingBlockId) return;
+          const target = (state.calendarBlocks || []).find((b) => b.id === editingBlockId);
+          state.calendarBlocks = (state.calendarBlocks || []).filter((b) => b.id !== editingBlockId);
+          if (target) syncDaySlotsFromCalendarBlocks(target.date);
+          persist();
+          closeBlockModal();
+          renderAll();
+          showToast('타임블록이 삭제되었습니다.');
+        });
+
+        $('block-editor-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = ($('block-title-input')?.value || '').trim();
+          const date = $('block-date-input')?.value || state.activeDate;
+          const categoryId = $('block-category-select')?.value || state.activeCategoryId;
+          const startMin = timeInputValueToMinutes($('block-start-time')?.value || '', 540);
+          const endMin = timeInputValueToMinutes($('block-end-time')?.value || '', startMin + 60);
+
+          if (endMin <= startMin) {
+            showToast('끝난 시간은 시작 시간보다 뒤여야 합니다.');
+            return;
+          }
+          const durationMin = Math.max(1, endMin - startMin);
+          const cat = getCategoryById(categoryId);
+
+          if (editingBlockId) {
+            const idx = (state.calendarBlocks || []).findIndex((b) => b.id === editingBlockId);
+            if (idx !== -1) {
+              const prevDate = state.calendarBlocks[idx].date;
+              state.calendarBlocks[idx] = {
+                ...state.calendarBlocks[idx],
+                title: title || (cat ? cat.name : 'focus'),
+                date,
+                categoryId,
+                startMin,
+                durationMin
+              };
+              syncDaySlotsFromCalendarBlocks(prevDate);
+            }
+          } else {
+            state.calendarBlocks.push({
+              id: `blk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+              title: title || (cat ? cat.name : 'focus'),
+              date,
+              categoryId,
+              startMin,
+              durationMin
+            });
+          }
+
+          syncDaySlotsFromCalendarBlocks(date);
+          state.activeDate = date;
+          persist();
+          closeBlockModal();
+          renderAll();
+          showToast(`타임블록 저장 완료 (${formatDurationKo(durationMin)})`);
+        });
+
+        const catModal = $('category-manager-modal');
+        const openCatModal = () => {
+          if (!catModal) return;
+          renderCategoryEditorList();
+          catModal.classList.remove('hidden');
+          catModal.classList.add('flex');
+        };
+        const closeCatModal = () => {
+          if (!catModal) return;
+          catModal.classList.add('hidden');
+          catModal.classList.remove('flex');
+        };
+
+        $('open-category-manager-btn')?.addEventListener('click', openCatModal);
+        $('inline-edit-active-cat-btn')?.addEventListener('click', openCatModal);
+        $('close-cat-modal-btn')?.addEventListener('click', closeCatModal);
+
+        $('profile-avatar-file-input')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const size = 128;
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                const minSide = Math.min(img.width, img.height);
+                const sx = (img.width - minSide) / 2;
+                const sy = (img.height - minSide) / 2;
+                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                state.profileAvatarUrl = canvas.toDataURL('image/jpeg', 0.85);
+                persist();
+                renderProfileAvatarUI();
+                showToast('프로필 사진이 저장되었습니다.');
+              }
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+
+        $('profile-avatar-url-input')?.addEventListener('change', (e) => {
+          state.profileAvatarUrl = (e.target.value || '').trim();
+          persist();
+          renderProfileAvatarUI();
+          showToast('프로필 이미지 URL이 반영되었습니다.');
+        });
+
+        $('profile-avatar-clear-btn')?.addEventListener('click', () => {
+          state.profileAvatarUrl = '';
+          if ($('profile-avatar-url-input')) $('profile-avatar-url-input').value = '';
+          persist();
+          renderProfileAvatarUI();
+          showToast('프로필 사진이 제거되었습니다.');
+        });
+
+        $('google-connect-btn')?.addEventListener('click', async () => {
+          setAccountModalFeedback('Google 로그인 창을 여는 중입니다...', 'info');
+          if (typeof window.__signInWithGoogleAccount === 'function') {
+            await window.__signInWithGoogleAccount();
+          } else {
+            setAccountModalFeedback('Google 로그인 기능을 사용할 수 없습니다.', 'error');
+          }
+        });
+
+        const newPicker = $('new-cat-picker');
+        const newHex = $('new-cat-hex');
+        newPicker?.addEventListener('input', (e) => {
+          if (newHex) newHex.value = e.target.value.toLowerCase();
+        });
+        newHex?.addEventListener('input', (e) => {
+          const norm = normalizeHex(e.target.value, null);
+          if (norm && newPicker) newPicker.value = norm;
+        });
+
+        $('add-category-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameEl = $('new-cat-name');
+          const hexEl = $('new-cat-hex');
+          const goalEl = $('new-cat-weekly-goal');
+
+          const name = (nameEl?.value || '').trim();
+          if (!name) return;
+
+          const color = normalizeHex(hexEl?.value || '', '#6fa8dc');
+          if (!color) {
+            showToast('유효한 HEX 색상 코드(#RRGGBB)를 입력하세요.');
+            return;
+          }
+
+          const weeklyGoalH = Math.max(0.5, safeNum(goalEl?.value, 5));
+          const slug = name.toLowerCase().replace(/[^a-z0-9가-힣]+/g, '_').replace(/^_|_$/g, '') || 'cat';
+          const id = `${slug}_${Date.now().toString(36).slice(-3)}`;
+
+          state.categories.push({
+            id,
+            name,
+            color,
+            weeklyGoalH,
+            dailyGoalH: Number((weeklyGoalH / 7).toFixed(1)) || 1
+          });
+          state.weeklySeries[id] = new Array(WEEK_LABELS.length).fill(0);
+          state.activeCategoryId = id;
+          if (!state.comparedCategoryIds.includes(id)) {
+            state.comparedCategoryIds.push(id);
+          }
+
+          if (nameEl) nameEl.value = '';
+          persist();
+          renderCategoryEditorList();
+          renderAll();
+          showToast(`'${name}' 카테고리가 추가되었습니다.`);
+        });
+
+        const handleResumeSync = () => {
+          const committed = syncTimestampTimer(Date.now());
+          renderAll();
+          if (committed > 0) {
+            showToast(`백그라운드 경과 시간 반영: ${committed}블록 채움`);
+          }
+        };
+
+        $('cloud-auth-btn')?.addEventListener('click', () => {
+          openAccountModal('login');
+        });
+
+        $('close-account-modal-btn')?.addEventListener('click', closeAccountModal);
+
+        $('auth-tab-login-btn')?.addEventListener('click', () => {
+          authModalMode = 'login';
+          syncAuthModalUI();
+        });
+
+        $('auth-tab-register-btn')?.addEventListener('click', () => {
+          authModalMode = 'register';
+          syncAuthModalUI();
+        });
+
+        $('account-logout-btn')?.addEventListener('click', async () => {
+          const snapshot = serializeTrackableData(state);
+          const prevUser = getActiveAccountName();
+          if (prevUser) savePerAccountLocalCache(prevUser, snapshot);
+          if (currentSignedInAccountEmail) savePerAccountLocalCache(currentSignedInAccountEmail, snapshot);
+
+          setActiveAccountName('', '');
+          state.googleLinkedEmail = '';
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+          } catch (_e) {
+            // 무시
+          }
+          if (typeof window.__disconnectCloudAccount === 'function') {
+            await window.__disconnectCloudAccount();
+          }
+          renderProfileAvatarUI();
+          syncAuthModalUI();
+          setAccountModalFeedback('로그아웃되었습니다.', 'info');
+          showToast('로그아웃되었습니다.');
+        });
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            handleResumeSync();
+          } else {
+            syncTimestampTimer(Date.now());
+            persist();
+          }
+        });
+
+        window.addEventListener('pageshow', handleResumeSync);
+        window.addEventListener('focus', handleResumeSync);
+      }
+
+      async function handleAccountModalSubmit(e) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        const rawIdentifier = ($('account-username-input')?.value || '').trim();
+        const password = ($('account-password-input')?.value || '').trim();
+        if (rawIdentifier.length < 2) {
+          setAccountModalFeedback('이메일 또는 아이디를 2자 이상 입력해 주세요.', 'error');
+          return;
+        }
+        if (password.length < 6) {
+          setAccountModalFeedback('비밀번호는 6자 이상 입력해 주세요.', 'error');
+          return;
+        }
+
+        const submitBtn = $('account-submit-btn');
+        if (submitBtn) submitBtn.disabled = true;
+        setAccountModalFeedback(authModalMode === 'register' ? '계정을 생성하는 중입니다...' : '로그인하는 중입니다...', 'info');
+
+        try {
+          if (typeof window.__cloudAccountLoginOrRegister === 'function') {
+            const result = await window.__cloudAccountLoginOrRegister(
+              authModalMode,
+              rawIdentifier,
+              password,
+              serializeTrackableData(state)
+            );
+            if (!result || !result.ok) {
+              const errMsg = result?.message || '계정 처리 중 오류가 발생했습니다.';
+              setAccountModalFeedback(errMsg, 'error');
+              showToast(errMsg);
+              return;
+            }
+            const displayLabel = result.accountLabel || rawIdentifier;
+            const resolvedEmail = result.accountEmail || (rawIdentifier.includes('@') ? rawIdentifier.toLowerCase() : '');
+            setActiveAccountName(displayLabel, resolvedEmail);
+
+            const localCache = readPerAccountLocalCache(displayLabel) || (resolvedEmail ? readPerAccountLocalCache(resolvedEmail) : null);
+            const nextData = result.data || localCache || serializeTrackableData(state);
+            if (nextData && typeof window.__applyCloudState === 'function') {
+              window.__applyCloudState({
+                ...nextData,
+                accountDisplayName: displayLabel
+              });
+            }
+            persist();
+            closeAccountModal();
+            renderAll();
+            showToast(result.message || `'${displayLabel}' 계정으로 로그인되었습니다.`);
+            return;
+          }
+
+          // 오프라인 / 클라우드 미연결 폴백: 계정별 localStorage 캐시로 로그인/생성
+          const cached = readPerAccountLocalCache(rawIdentifier);
+          if (authModalMode === 'register' && cached) {
+            setAccountModalFeedback('이 기기에 이미 저장된 계정 캐시가 있습니다. 로그인 탭을 이용해 주세요.', 'error');
+            return;
+          }
+          setActiveAccountName(rawIdentifier, rawIdentifier.includes('@') ? rawIdentifier.toLowerCase() : '');
+          const fallbackData = cached || serializeTrackableData(state);
+          if (typeof window.__applyCloudState === 'function') {
+            window.__applyCloudState({
+              ...fallbackData,
+              accountDisplayName: rawIdentifier
+            });
+          }
+          persist();
+          closeAccountModal();
+          renderAll();
+          showToast(`로컬 캐시 모드로 '${rawIdentifier}' 계정에 연결되었습니다.`);
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      }
+
+      function loadPersistedStateFromObject(rawObj) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(rawObj));
+        } catch (_e) {
+          // 무시
+        }
+        return loadPersistedState();
+      }
+
+      document.addEventListener('submit', (e) => {
+        if (e.target && e.target.id === 'account-auth-form') {
+          handleAccountModalSubmit(e);
+        }
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          bindEvents();
+          syncTimestampTimer(Date.now());
+          renderAll();
+          ensureTimerLoop();
+        });
+      } else {
+        bindEvents();
+        syncTimestampTimer(Date.now());
+        renderAll();
+        ensureTimerLoop();
+      }
+
+      // 결정적 인증·동기화 상태 브리지
+      window.__applyCloudState = function (cloudData) {
+        if (!cloudData || typeof cloudData !== 'object') return;
+        const prevDate = state.activeDate;
+        const prevView = state.calendarView;
+        const prevGranularity = state.granularity;
+        const preserveLabel = currentSignedInAccountLabel || cloudData.accountDisplayName || state.accountDisplayName || '';
+        state = loadPersistedStateFromObject({
+          ...serializeTrackableData(state),
+          ...cloudData,
+          accountDisplayName: preserveLabel,
+          activeDate: cloudData.activeDate || prevDate,
+          calendarView: cloudData.calendarView || prevView,
+          granularity: cloudData.granularity || prevGranularity
+        });
+        if (preserveLabel) {
+          currentSignedInAccountLabel = preserveLabel;
+        }
+        renderAll();
+      };
+      window.__getCurrentAppState = function () {
+        return serializeTrackableData(state);
+      };
+      window.__readPerAccountCache = function (identifier) {
+        return readPerAccountLocalCache(identifier);
+      };
+      window.__setGoogleLinkedProfile = async function (email, photoUrl, displayName) {
+        const cleanEmail = email ? String(email).trim() : '';
+        const resolvedLabel = (displayName && String(displayName).trim()) || cleanEmail;
+        if (cleanEmail) {
+          state.googleLinkedEmail = cleanEmail;
+        }
+        if (resolvedLabel) {
+          setActiveAccountName(resolvedLabel, cleanEmail);
+        }
+        if (photoUrl && !state.profileAvatarUrl) {
+          state.profileAvatarUrl = photoUrl;
+        }
+        persist();
+        renderProfileAvatarUI();
+        syncAuthModalUI();
+        if (typeof window.__syncProfileMetaToUserDoc === 'function') {
+          await window.__syncProfileMetaToUserDoc({
+            accountDisplayName: resolvedLabel,
+            googleLinkedEmail: state.googleLinkedEmail || '',
+            profileAvatarUrl: state.profileAvatarUrl || ''
+          });
+        }
+      };
+      window.__onFirebaseAuthStateChanged = function (userInfo) {
+        if (userInfo && !userInfo.isAnonymous) {
+          const label = userInfo.displayName || userInfo.email || '';
+          if (label) {
+            setActiveAccountName(label, userInfo.email || '');
+          }
+          if (userInfo.email && userInfo.email.toLowerCase().endsWith('@gmail.com') && !state.googleLinkedEmail) {
+            state.googleLinkedEmail = userInfo.email;
+          }
+          if (userInfo.photoURL && !state.profileAvatarUrl) {
+            state.profileAvatarUrl = userInfo.photoURL;
+          }
+        } else {
+          setActiveAccountName('', '');
+        }
+        renderProfileAvatarUI();
+        syncAuthModalUI();
+      };
+      window.__setAccountModalFeedback = setAccountModalFeedback;
+      window.__showAppToast = showToast;
+    })();
+  </script>
+
+  <!-- 결정적 Firebase 인증 & 사용자별 Firestore 실시간 동기화 머신 (timetracker-d999b) -->
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithRedirect,
+      getRedirectResult,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      updateProfile,
+      signOut,
+      signInWithCustomToken,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      initializeFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC4zbAD61rXgdL7heyJ4xuRCLUcyTnjw1s",
+      authDomain: "timetracker-d999b.firebaseapp.com",
+      projectId: "timetracker-d999b",
+      storageBucket: "timetracker-d999b.firebasestorage.app",
+      messagingSenderId: "18153864069",
+      appId: "1:18153864069:web:39ed9736fde622a8fca2ec",
+      measurementId: "G-07CYZQ3VK2"
+    };
+
+    const app = getApps().find((a) => a.name === 'timetracker_main') || initializeApp(FIREBASE_CONFIG, 'timetracker_main');
+    const auth = getAuth(app);
+    let db = null;
+    try {
+      db = initializeFirestore(app, {
+        experimentalForceLongPolling: true,
+        useFetchStreams: false
+      });
+    } catch (_fsErr) {
+      db = getFirestore(app);
+    }
+
+    // 결정적 상태 머신 상태 변수
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let saveDebounceTimer = null;
+    let isApplyingRemote = false;
+    let isExplicitAuthInFlight = false;
+    let hasShownPermissionToast = false;
+    let syncStatusMode = 'checking'; // 'checking' | 'synced' | 'saving' | 'fallback' | 'error'
+    let syncStatusMessage = 'timetracker-d999b 연결 확인 중...';
+
+    function updateSyncStatusBanner(mode, message) {
+      syncStatusMode = mode;
+      if (message) syncStatusMessage = message;
+
+      const indicator = document.getElementById('cloud-sync-status-indicator');
+      const textEl = document.getElementById('cloud-sync-status-text');
+      const headerDot = document.getElementById('header-sync-dot');
+      const headerText = document.getElementById('header-sync-text');
+
+      let dotClass = 'bg-[#bcc2b8]';
+      if (mode === 'synced') dotClass = 'bg-[#2e9e5b]';
+      else if (mode === 'saving') dotClass = 'bg-[#3b82f6]';
+      else if (mode === 'fallback') dotClass = 'bg-[#e6a82e]';
+      else if (mode === 'error') dotClass = 'bg-[#dc4c3e]';
+
+      if (indicator) indicator.className = `w-2 h-2 rounded-full shrink-0 ${dotClass}`;
+      if (headerDot) headerDot.className = `w-1.5 h-1.5 rounded-full ${dotClass}`;
+      if (textEl) textEl.textContent = syncStatusMessage;
+      if (headerText) headerText.textContent = syncStatusMessage;
+    }
+
+    window.__updateCloudSyncStatusUI = function () {
+      updateSyncStatusBanner(syncStatusMode, syncStatusMessage);
+    };
+
+    function toCredentials(rawIdentifier) {
+      const trimmed = String(rawIdentifier || '').trim();
+      if (trimmed.includes('@')) {
+        return {
+          email: trimmed.toLowerCase(),
+          label: trimmed,
+          syntheticHandle: ''
+        };
+      }
+      const slug = trimmed
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'user';
+      return {
+        email: `${slug}@timetracker-d999b.app`,
+        label: trimmed,
+        syntheticHandle: trimmed
+      };
+    }
+
+    function friendlyAuthError(err, fallback) {
+      const code = err?.code || '';
+      switch (code) {
+        case 'auth/invalid-email':
+          return '이메일 형식이 올바르지 않습니다. 이메일 주소 또는 아이디를 확인해 주세요.';
+        case 'auth/email-already-in-use':
+          return '이미 등록된 계정입니다. 로그인 탭에서 로그인해 주세요.';
+        case 'auth/user-not-found':
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+          return '이메일(아이디) 또는 비밀번호가 올바르지 않습니다.';
+        case 'auth/weak-password':
+          return '비밀번호는 6자 이상 입력해 주세요.';
+        case 'auth/network-request-failed':
+          return '네트워크 연결이 원활하지 않습니다. 로컬 저장소로 계속 사용할 수 있습니다.';
+        case 'auth/operation-not-allowed':
+          return 'Firebase 콘솔에서 해당 로그인 방식(이메일/비밀번호 또는 Google)을 활성화해 주세요.';
+        case 'auth/unauthorized-domain':
+          return '현재 도메인이 Firebase 승인 도메인에 등록되어 있지 않습니다.';
+        case 'auth/popup-blocked':
+          return '브라우저 팝업이 차단되었습니다. 팝업 허용 또는 리디렉션을 확인해 주세요.';
+        case 'permission-denied':
+          return 'Firestore 보안 규칙으로 인해 클라우드 저장이 차단되었습니다. 로컬 저장소로 자동 전환됩니다.';
+        default:
+          return err?.message ? `${fallback} (${code || err.message})` : fallback;
+      }
+    }
+
+    function userTrackerDoc(uid) {
+      return doc(db, 'users', uid, 'timeTracker', 'main');
+    }
+
+    function buildUserDocPayload(st, user) {
+      return {
+        uid: user?.uid || '',
+        email: user?.email || '',
+        accountDisplayName: st.accountDisplayName || user?.displayName || user?.email || '',
+        googleLinkedEmail: st.googleLinkedEmail || '',
+        profileAvatarUrl: st.profileAvatarUrl || '',
+        state: st,
+        updatedAt: Date.now()
+      };
+    }
+
+    function applyRemoteDocData(rawDoc, user) {
+      if (!rawDoc || !rawDoc.state) return;
+      const remoteState = rawDoc.state;
+      const merged = {
+        ...remoteState,
+        accountDisplayName: rawDoc.accountDisplayName || remoteState.accountDisplayName || user?.displayName || user?.email || '',
+        googleLinkedEmail: rawDoc.googleLinkedEmail || remoteState.googleLinkedEmail || '',
+        profileAvatarUrl: rawDoc.profileAvatarUrl || remoteState.profileAvatarUrl || ''
+      };
+      if (typeof window.__applyCloudState === 'function') {
+        isApplyingRemote = true;
+        try {
+          window.__applyCloudState(merged);
+        } finally {
+          isApplyingRemote = false;
+        }
+      }
+    }
+
+    function detachSnapshotListener() {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+    }
+
+    function attachSnapshotListener(user) {
+      detachSnapshotListener();
+      if (!user || !user.uid || user.isAnonymous) return;
+
+      const ref = userTrackerDoc(user.uid);
+      const who = user.displayName || user.email || user.uid.slice(0, 8);
+
+      unsubscribeSnapshot = onSnapshot(
+        ref,
+        (snap) => {
+          if (!snap.exists()) return;
+          if (snap.metadata.hasPendingWrites) {
+            updateSyncStatusBanner('saving', `클라우드 저장 중 (${who})...`);
+            return;
+          }
+          applyRemoteDocData(snap.data(), user);
+          updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${who})`);
+        },
+        (err) => {
+          const msg = friendlyAuthError(err, '실시간 동기화 연결에 문제가 발생했습니다.');
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+          if (err?.code === 'permission-denied' && !hasShownPermissionToast) {
+            hasShownPermissionToast = true;
+            if (typeof window.__showAppToast === 'function') {
+              window.__showAppToast(msg);
+            }
+          }
+        }
+      );
+    }
+
+    // 단일 인증 상태 리스너: UI 상태와 Firestore 리스너를 결정적으로 동기화
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user && !user.isAnonymous ? user : null;
+
+      if (typeof window.__onFirebaseAuthStateChanged === 'function') {
+        window.__onFirebaseAuthStateChanged(
+          currentUser
+            ? {
+                uid: currentUser.uid,
+                email: currentUser.email || '',
+                displayName: currentUser.displayName || '',
+                photoURL: currentUser.photoURL || '',
+                isAnonymous: false
+              }
+            : null
+        );
+      }
+
+      if (!currentUser) {
+        detachSnapshotListener();
+        if (!isExplicitAuthInFlight) {
+          updateSyncStatusBanner('fallback', '로그아웃 상태 · 이 기기 로컬 저장소 사용 중');
+        }
+        return;
+      }
+
+      const who = currentUser.displayName || currentUser.email || currentUser.uid.slice(0, 8);
+      updateSyncStatusBanner('checking', `${who} 클라우드 데이터 불러오는 중...`);
+
+      try {
+        const snap = await getDoc(userTrackerDoc(currentUser.uid));
+        if (snap.exists()) {
+          applyRemoteDocData(snap.data(), currentUser);
+        } else if (typeof window.__getCurrentAppState === 'function') {
+          const curState = window.__getCurrentAppState();
+          await setDoc(userTrackerDoc(currentUser.uid), buildUserDocPayload(curState, currentUser), { merge: true });
+        }
+        updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${who})`);
+      } catch (err) {
+        updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+        if (typeof window.__setAccountModalFeedback === 'function') {
+          window.__setAccountModalFeedback(friendlyAuthError(err, '클라우드 데이터를 불러오지 못해 로컬 캐시를 사용합니다.'), 'error');
+        }
+      }
+
+      attachSnapshotListener(currentUser);
+    });
+
+    // 리디렉션 기반 Google 로그인 결과 처리(단일 진입점)
+    getRedirectResult(auth).catch((err) => {
+      if (err && typeof window.__setAccountModalFeedback === 'function') {
+        window.__setAccountModalFeedback(friendlyAuthError(err, 'Google 리디렉션 로그인에 실패했습니다.'), 'error');
+      }
+    });
+
+    // 초기 커스텀 토큰이 제공된 경우에만 로그인 시도(익명 자동 로그인 레이스 제거)
+    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+      signInWithCustomToken(auth, __initial_auth_token).catch((err) => {
+        updateSyncStatusBanner('fallback', '로컬 저장소 사용 중');
+        if (typeof window.__showAppToast === 'function') {
+          window.__showAppToast(friendlyAuthError(err, '초기 인증에 실패했습니다.'));
+        }
+      });
+    } else {
+      updateSyncStatusBanner('fallback', '계정 로그인 시 기기 간 실시간 동기화');
+    }
+
+    window.__cloudAccountLoginOrRegister = async function (mode, rawIdentifier, password, initialState) {
+      if (isExplicitAuthInFlight) {
+        return { ok: false, message: '이미 인증 요청이 진행 중입니다.' };
+      }
+      isExplicitAuthInFlight = true;
+      const { email, label, syntheticHandle } = toCredentials(rawIdentifier);
+
+      try {
+        let cred;
+        if (mode === 'register') {
+          cred = await createUserWithEmailAndPassword(auth, email, password);
+          if (cred.user && syntheticHandle) {
+            try {
+              await updateProfile(cred.user, { displayName: syntheticHandle });
+            } catch (_pErr) {
+              // 표시 이름 갱신 실패는 무시
+            }
+          }
+        } else {
+          cred = await signInWithEmailAndPassword(auth, email, password);
+        }
+
+        const user = cred?.user || auth.currentUser;
+        if (!user || !user.uid) {
+          return { ok: false, message: '로그인 사용자 정보를 확인할 수 없습니다.' };
+        }
+
+        currentUser = user;
+        const resolvedLabel = user.displayName || label;
+        const cachedLocal = typeof window.__readPerAccountCache === 'function'
+          ? (window.__readPerAccountCache(resolvedLabel) || window.__readPerAccountCache(email))
+          : null;
+
+        let resolvedData = {
+          ...(cachedLocal || initialState),
+          accountDisplayName: resolvedLabel
+        };
+
+        try {
+          const snap = await getDoc(userTrackerDoc(user.uid));
+          if (mode === 'login' && snap.exists() && snap.data()?.state) {
+            resolvedData = {
+              ...resolvedData,
+              ...snap.data().state,
+              accountDisplayName: snap.data().accountDisplayName || snap.data().state.accountDisplayName || resolvedLabel
+            };
+          } else {
+            await setDoc(userTrackerDoc(user.uid), buildUserDocPayload(resolvedData, user), { merge: true });
+          }
+          attachSnapshotListener(user);
+          updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${resolvedLabel})`);
+        } catch (fsErr) {
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+          return {
+            ok: true,
+            accountLabel: resolvedLabel,
+            accountEmail: email,
+            data: resolvedData,
+            message: `'${resolvedLabel}' 계정으로 로그인되었습니다. (${friendlyAuthError(fsErr, '클라우드 동기화는 로컬 캐시로 대체됨')})`
+          };
+        }
+
+        return {
+          ok: true,
+          accountLabel: resolvedLabel,
+          accountEmail: email,
+          data: resolvedData,
+          message: mode === 'register'
+            ? `'${resolvedLabel}' 계정이 생성되고 클라우드 동기화가 시작되었습니다.`
+            : `'${resolvedLabel}' 계정으로 로그인되어 데이터가 동기화되었습니다.`
+        };
+      } catch (err) {
+        const msg = friendlyAuthError(err, mode === 'register' ? '계정 생성에 실패했습니다.' : '로그인에 실패했습니다.');
+        return { ok: false, message: msg };
+      } finally {
+        isExplicitAuthInFlight = false;
+      }
+    };
+
+    window.__signInWithGoogleAccount = async function () {
+      if (isExplicitAuthInFlight) return;
+      isExplicitAuthInFlight = true;
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+
+      try {
+        const result = await signInWithPopup(auth, provider);
+        const user = result?.user;
+        if (!user || !user.uid) {
+          throw new Error('Google 사용자 정보를 받지 못했습니다.');
+        }
+
+        currentUser = user;
+        const label = user.displayName || user.email || 'Google 계정';
+        const curState = typeof window.__getCurrentAppState === 'function' ? window.__getCurrentAppState() : null;
+        let merged = curState
+          ? {
+              ...curState,
+              accountDisplayName: label,
+              googleLinkedEmail: user.email || curState.googleLinkedEmail || '',
+              profileAvatarUrl: curState.profileAvatarUrl || user.photoURL || ''
+            }
+          : null;
+
+        try {
+          const snap = await getDoc(userTrackerDoc(user.uid));
+          if (snap.exists() && snap.data()?.state && merged) {
+            merged = {
+              ...merged,
+              ...snap.data().state,
+              accountDisplayName: snap.data().accountDisplayName || snap.data().state.accountDisplayName || label,
+              googleLinkedEmail: user.email || snap.data().googleLinkedEmail || snap.data().state.googleLinkedEmail || '',
+              profileAvatarUrl: merged.profileAvatarUrl || snap.data().profileAvatarUrl || snap.data().state.profileAvatarUrl || user.photoURL || ''
+            };
+          }
+          if (merged) {
+            await setDoc(userTrackerDoc(user.uid), buildUserDocPayload(merged, user), { merge: true });
+            if (typeof window.__applyCloudState === 'function') {
+              isApplyingRemote = true;
+              try {
+                window.__applyCloudState(merged);
+              } finally {
+                isApplyingRemote = false;
+              }
+            }
+          }
+          attachSnapshotListener(user);
+          updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${label})`);
+        } catch (fsErr) {
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+        }
+
+        if (typeof window.__setGoogleLinkedProfile === 'function') {
+          await window.__setGoogleLinkedProfile(user.email || label, user.photoURL || '', label);
+        }
+
+        const modal = document.getElementById('account-auth-modal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+        if (typeof window.__showAppToast === 'function') {
+          window.__showAppToast(`Google 계정(${user.email || label})으로 로그인되었습니다.`);
+        }
+      } catch (err) {
+        const code = err?.code || '';
+        if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (redirErr) {
+            const msg = friendlyAuthError(redirErr, 'Google 리디렉션 로그인에 실패했습니다.');
+            if (typeof window.__setAccountModalFeedback === 'function') {
+              window.__setAccountModalFeedback(msg, 'error');
+            }
+          }
+        } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+          const msg = friendlyAuthError(err, 'Google 로그인에 실패했습니다.');
+          if (typeof window.__setAccountModalFeedback === 'function') {
+            window.__setAccountModalFeedback(msg, 'error');
+          }
+          if (typeof window.__showAppToast === 'function') {
+            window.__showAppToast(msg);
+          }
+        } else if (typeof window.__setAccountModalFeedback === 'function') {
+          window.__setAccountModalFeedback('Google 로그인이 취소되었습니다.', 'info');
+        }
+      } finally {
+        isExplicitAuthInFlight = false;
+      }
+    };
+
+    window.__saveCloudState = function (st) {
+      if (isApplyingRemote || isExplicitAuthInFlight || !currentUser || !currentUser.uid || !st) return;
+      if (saveDebounceTimer !== null) {
+        clearTimeout(saveDebounceTimer);
+      }
+      const who = st.accountDisplayName || currentUser.displayName || currentUser.email || currentUser.uid.slice(0, 8);
+      updateSyncStatusBanner('saving', `클라우드 저장 중 (${who})...`);
+
+      saveDebounceTimer = setTimeout(async () => {
+        saveDebounceTimer = null;
+        if (!currentUser || !currentUser.uid) return;
+        try {
+          await setDoc(userTrackerDoc(currentUser.uid), buildUserDocPayload(st, currentUser), { merge: true });
+          updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${who})`);
+        } catch (err) {
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+          if (err?.code === 'permission-denied' && !hasShownPermissionToast) {
+            hasShownPermissionToast = true;
+            if (typeof window.__showAppToast === 'function') {
+              window.__showAppToast(friendlyAuthError(err, '클라우드 저장에 실패했습니다.'));
+            }
+          }
+        }
+      }, 250);
+    };
+
+    window.__syncProfileMetaToUserDoc = async function (meta) {
+      if (!currentUser || !currentUser.uid) return;
+      try {
+        await setDoc(
+          userTrackerDoc(currentUser.uid),
+          {
+            accountDisplayName: meta.accountDisplayName || '',
+            googleLinkedEmail: meta.googleLinkedEmail || '',
+            profileAvatarUrl: meta.profileAvatarUrl || '',
+            'state.accountDisplayName': meta.accountDisplayName || '',
+            'state.googleLinkedEmail': meta.googleLinkedEmail || '',
+            'state.profileAvatarUrl': meta.profileAvatarUrl || '',
+            updatedAt: Date.now()
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+        if (typeof window.__showAppToast === 'function') {
+          window.__showAppToast(friendlyAuthError(err, '프로필 정보 저장에 실패했습니다.'));
+        }
+      }
+    };
+
+    window.__disconnectCloudAccount = async function () {
+      if (saveDebounceTimer !== null) {
+        clearTimeout(saveDebounceTimer);
+        saveDebounceTimer = null;
+      }
+      detachSnapshotListener();
+      currentUser = null;
+      try {
+        await signOut(auth);
+      } catch (_e) {
+        // 무시
+      }
+      updateSyncStatusBanner('fallback', '로그아웃 상태 · 이 기기 로컬 저장소 사용 중');
+    };
+  </script>
+</body>
+</html>

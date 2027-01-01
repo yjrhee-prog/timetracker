@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f4f5f3" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="time tracker" />
@@ -1008,7 +1009,7 @@
         try {
           localStorage.setItem(key, JSON.stringify(payloadObj));
         } catch (_e) {
-          // 용량 초과 등 로컬 저장 실패 무시
+          // 로컬 저장 실패 무시
         }
       }
 
@@ -1226,75 +1227,6 @@
         }
         if (typeof window.__saveCloudState === 'function') {
           window.__saveCloudState(serialized);
-        }
-      }
-
-      function updateAccountHeaderBadge() {
-        renderProfileAvatarUI();
-      }
-
-      function syncAuthModalUI() {
-        const activeUser = getActiveAccountName();
-        const banner = $('account-current-banner');
-        const currentNameEl = $('account-current-username');
-        const loginTab = $('auth-tab-login-btn');
-        const registerTab = $('auth-tab-register-btn');
-        const submitBtn = $('account-submit-btn');
-
-        if (banner && currentNameEl) {
-          if (activeUser) {
-            banner.classList.remove('hidden');
-            currentNameEl.textContent = activeUser;
-          } else {
-            banner.classList.add('hidden');
-          }
-        }
-
-        const isLogin = authModalMode === 'login';
-        if (loginTab) {
-          loginTab.className = isLogin
-            ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
-            : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer';
-        }
-        if (registerTab) {
-          registerTab.className = !isLogin
-            ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-[#242926] text-white cursor-pointer'
-            : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-[#68706a] cursor-pointer';
-        }
-        if (submitBtn) {
-          submitBtn.textContent = isLogin ? '로그인하기' : '계정 만들기';
-        }
-        if (typeof window.__updateCloudSyncStatusUI === 'function') {
-          window.__updateCloudSyncStatusUI();
-        }
-      }
-
-      function openAccountModal(mode = 'login') {
-        authModalMode = mode;
-        const modal = $('account-auth-modal');
-        if (!modal) return;
-        if ($('account-username-input')) $('account-username-input').value = '';
-        if ($('account-password-input')) $('account-password-input').value = '';
-        syncAuthModalUI();
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeAccountModal() {
-        const modal = $('account-auth-modal');
-        if (!modal) return;
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      function persist() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (_e) {
-          // 무시
-        }
-        if (typeof window.__saveCloudState === 'function') {
-          window.__saveCloudState(serializeTrackableData(state));
         }
       }
 
@@ -2736,7 +2668,6 @@
             return;
           }
 
-          // 오프라인 / 클라우드 미연결 폴백: 계정별 localStorage 캐시로 로그인/생성
           const cached = readPerAccountLocalCache(rawIdentifier);
           if (authModalMode === 'register' && cached) {
             setAccountModalFeedback('이 기기에 이미 저장된 계정 캐시가 있습니다. 로그인 탭을 이용해 주세요.', 'error');
@@ -2907,17 +2838,17 @@
       db = getFirestore(app);
     }
 
-    // 결정적 상태 머신 상태 변수
     let currentUser = null;
     let unsubscribeSnapshot = null;
     let saveDebounceTimer = null;
+    let syncBannerDebounceTimer = null;
     let isApplyingRemote = false;
     let isExplicitAuthInFlight = false;
     let hasShownPermissionToast = false;
     let syncStatusMode = 'checking'; // 'checking' | 'synced' | 'saving' | 'fallback' | 'error'
     let syncStatusMessage = 'timetracker-d999b 연결 확인 중...';
 
-    function updateSyncStatusBanner(mode, message) {
+    function applyBannerDom(mode, message) {
       syncStatusMode = mode;
       if (message) syncStatusMessage = message;
 
@@ -2938,8 +2869,25 @@
       if (headerText) headerText.textContent = syncStatusMessage;
     }
 
+    function updateSyncStatusBanner(mode, message, immediate = false) {
+      if (syncBannerDebounceTimer !== null) {
+        clearTimeout(syncBannerDebounceTimer);
+        syncBannerDebounceTimer = null;
+      }
+
+      if (immediate || mode === 'error' || mode === 'fallback') {
+        applyBannerDom(mode, message);
+        return;
+      }
+
+      syncBannerDebounceTimer = setTimeout(() => {
+        syncBannerDebounceTimer = null;
+        applyBannerDom(mode, message);
+      }, 1500);
+    }
+
     window.__updateCloudSyncStatusUI = function () {
-      updateSyncStatusBanner(syncStatusMode, syncStatusMessage);
+      applyBannerDom(syncStatusMode, syncStatusMessage);
     };
 
     function toCredentials(rawIdentifier) {
@@ -3043,16 +2991,13 @@
         ref,
         (snap) => {
           if (!snap.exists()) return;
-          if (snap.metadata.hasPendingWrites) {
-            updateSyncStatusBanner('saving', `클라우드 저장 중 (${who})...`);
-            return;
-          }
+          if (snap.metadata.hasPendingWrites) return;
           applyRemoteDocData(snap.data(), user);
           updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${who})`);
         },
         (err) => {
           const msg = friendlyAuthError(err, '실시간 동기화 연결에 문제가 발생했습니다.');
-          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중', true);
           if (err?.code === 'permission-denied' && !hasShownPermissionToast) {
             hasShownPermissionToast = true;
             if (typeof window.__showAppToast === 'function') {
@@ -3063,7 +3008,6 @@
       );
     }
 
-    // 단일 인증 상태 리스너: UI 상태와 Firestore 리스너를 결정적으로 동기화
     onAuthStateChanged(auth, async (user) => {
       currentUser = user && !user.isAnonymous ? user : null;
 
@@ -3084,13 +3028,13 @@
       if (!currentUser) {
         detachSnapshotListener();
         if (!isExplicitAuthInFlight) {
-          updateSyncStatusBanner('fallback', '로그아웃 상태 · 이 기기 로컬 저장소 사용 중');
+          updateSyncStatusBanner('fallback', '로그아웃 상태 · 이 기기 로컬 저장소 사용 중', true);
         }
         return;
       }
 
       const who = currentUser.displayName || currentUser.email || currentUser.uid.slice(0, 8);
-      updateSyncStatusBanner('checking', `${who} 클라우드 데이터 불러오는 중...`);
+      applyBannerDom('checking', `${who} 클라우드 데이터 불러오는 중...`);
 
       try {
         const snap = await getDoc(userTrackerDoc(currentUser.uid));
@@ -3102,7 +3046,7 @@
         }
         updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${who})`);
       } catch (err) {
-        updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+        updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중', true);
         if (typeof window.__setAccountModalFeedback === 'function') {
           window.__setAccountModalFeedback(friendlyAuthError(err, '클라우드 데이터를 불러오지 못해 로컬 캐시를 사용합니다.'), 'error');
         }
@@ -3111,23 +3055,21 @@
       attachSnapshotListener(currentUser);
     });
 
-    // 리디렉션 기반 Google 로그인 결과 처리(단일 진입점)
     getRedirectResult(auth).catch((err) => {
       if (err && typeof window.__setAccountModalFeedback === 'function') {
         window.__setAccountModalFeedback(friendlyAuthError(err, 'Google 리디렉션 로그인에 실패했습니다.'), 'error');
       }
     });
 
-    // 초기 커스텀 토큰이 제공된 경우에만 로그인 시도(익명 자동 로그인 레이스 제거)
     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
       signInWithCustomToken(auth, __initial_auth_token).catch((err) => {
-        updateSyncStatusBanner('fallback', '로컬 저장소 사용 중');
+        updateSyncStatusBanner('fallback', '로컬 저장소 사용 중', true);
         if (typeof window.__showAppToast === 'function') {
           window.__showAppToast(friendlyAuthError(err, '초기 인증에 실패했습니다.'));
         }
       });
     } else {
-      updateSyncStatusBanner('fallback', '계정 로그인 시 기기 간 실시간 동기화');
+      applyBannerDom('fallback', '계정 로그인 시 기기 간 실시간 동기화');
     }
 
     window.__cloudAccountLoginOrRegister = async function (mode, rawIdentifier, password, initialState) {
@@ -3145,7 +3087,7 @@
             try {
               await updateProfile(cred.user, { displayName: syntheticHandle });
             } catch (_pErr) {
-              // 표시 이름 갱신 실패는 무시
+              // 무시
             }
           }
         } else {
@@ -3182,7 +3124,7 @@
           attachSnapshotListener(user);
           updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${resolvedLabel})`);
         } catch (fsErr) {
-          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중', true);
           return {
             ok: true,
             accountLabel: resolvedLabel,
@@ -3258,8 +3200,8 @@
           }
           attachSnapshotListener(user);
           updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${label})`);
-        } catch (fsErr) {
-          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+        } catch (_fsErr) {
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중', true);
         }
 
         if (typeof window.__setGoogleLinkedProfile === 'function') {
@@ -3308,7 +3250,6 @@
         clearTimeout(saveDebounceTimer);
       }
       const who = st.accountDisplayName || currentUser.displayName || currentUser.email || currentUser.uid.slice(0, 8);
-      updateSyncStatusBanner('saving', `클라우드 저장 중 (${who})...`);
 
       saveDebounceTimer = setTimeout(async () => {
         saveDebounceTimer = null;
@@ -3317,7 +3258,7 @@
           await setDoc(userTrackerDoc(currentUser.uid), buildUserDocPayload(st, currentUser), { merge: true });
           updateSyncStatusBanner('synced', `실시간 클라우드 동기화 중 (${who})`);
         } catch (err) {
-          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+          updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중', true);
           if (err?.code === 'permission-denied' && !hasShownPermissionToast) {
             hasShownPermissionToast = true;
             if (typeof window.__showAppToast === 'function') {
@@ -3325,7 +3266,7 @@
             }
           }
         }
-      }, 250);
+      }, 800);
     };
 
     window.__syncProfileMetaToUserDoc = async function (meta) {
@@ -3345,7 +3286,7 @@
           { merge: true }
         );
       } catch (err) {
-        updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중');
+        updateSyncStatusBanner('fallback', '오프라인/권한 제한 · 로컬 저장소 사용 중', true);
         if (typeof window.__showAppToast === 'function') {
           window.__showAppToast(friendlyAuthError(err, '프로필 정보 저장에 실패했습니다.'));
         }
@@ -3364,7 +3305,7 @@
       } catch (_e) {
         // 무시
       }
-      updateSyncStatusBanner('fallback', '로그아웃 상태 · 이 기기 로컬 저장소 사용 중');
+      updateSyncStatusBanner('fallback', '로그아웃 상태 · 이 기기 로컬 저장소 사용 중', true);
     };
   </script>
 </body>
